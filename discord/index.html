@@ -787,6 +787,15 @@ function PomodoroTimer() {
       ? "Reconnecting…"
       : null;
   // Always rendered (second child of every screen's root), so screen readers announce changes.
+  // On phones Discord draws the Activity under the status bar and the home indicator: move the
+  // whole screen in by the safe-area insets (as Discord's docs suggest), so the content keeps its
+  // place below the mute button. The insets are 0 on desktop.
+  const safeArea = (top) => ({
+    paddingTop: `calc(${top} + var(--sait))`,
+    paddingBottom: "calc(1.5rem + var(--saib))",
+    paddingLeft: "calc(1.5rem + var(--sail))",
+    paddingRight: "calc(1.5rem + var(--sair))",
+  });
   const syncNotice = (
     <div className="fixed left-0 w-full flex justify-center px-4 pointer-events-none z-[60]" style={{ top: "calc(0.5rem + var(--sait))" }} role="status">
       {syncNoticeText && (
@@ -953,7 +962,7 @@ function PomodoroTimer() {
         {announcer}
         {syncNotice}
         {/* the summary fills the first screen, like on the site; About starts after a scroll */}
-        <main className="min-h-[100svh] w-full flex items-center justify-center p-6">
+        <main className="min-h-[100svh] w-full flex items-center justify-center p-6" style={safeArea("1.5rem")}>
         <h1 className="sr-only">Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</h1>
         <div inert={addRoundsModalOpen || newSessionModalOpen ? "" : undefined} className="w-full max-w-xs bg-page rounded-2xl border border-subtle p-6 flex flex-col items-center text-center">
           <div className="type-emoji leading-normal" aria-hidden="true">🎉</div>
@@ -1050,7 +1059,7 @@ function PomodoroTimer() {
       {announcer}
       {syncNotice}
       {/* the timer fills the first screen, like on the site; About starts after a scroll */}
-      <div className="min-h-[100svh] w-full flex items-start justify-center p-6 pt-16">
+      <div className="min-h-[100svh] w-full flex items-start justify-center p-6" style={safeArea("4rem")}>
       {!setupComplete && (
         <Dialog
           title="Automatic Pomodoro Focus Timer"
