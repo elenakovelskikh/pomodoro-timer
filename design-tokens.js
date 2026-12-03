@@ -71,7 +71,11 @@
       "button-mode-hover": "var(--mode-accent-hover)",
       notice: P.neutral[900],
     },
-    borderColor: { subtle: P.neutral[200] },
+    borderColor: {
+      subtle: P.neutral[200],
+      // the hairline around a tooltip: just enough to lift a white tooltip off the white page
+      faint: P.neutral[100],
+    },
     ringColor: { "radio-selected": P.violet[500], radio: P.neutral[200], "radio-hover": P.neutral[400] },
     // SVG strokes
     stroke: { "ring-track": P.neutral[100] },

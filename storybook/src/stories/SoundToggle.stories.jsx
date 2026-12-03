@@ -1,0 +1,30 @@
+import { Live } from "./Live";
+import { SoundToggle } from "../components/SoundToggle";
+
+export default {
+  title: "Components/SoundToggle",
+  component: SoundToggle,
+  tags: ["autodocs"],
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "Mutes the end-of-round alerts on this device only; in the Discord Activity it isn't shared with the room. Sits in the page's top right corner. A press draws the slash in (250 ms, retracts when unmuting), rocks the speaker and ripples the waves (380 ms), plays a short sound (a dull knock when muting, two notes when unmuting; not in Storybook) and shows a toast. Click to try.",
+      },
+    },
+  },
+  render: (args) => (
+    <Live value={args.muted}>{(muted, setMuted) => <SoundToggle {...args} muted={muted} onChange={setMuted} />}</Live>
+  ),
+  argTypes: {
+    muted: { control: "boolean", description: "Alerts off", table: { type: { summary: "boolean" } } },
+    activity: { control: "boolean", description: "In the Discord Activity: the toast adds \"(only for you)\"", table: { type: { summary: "boolean" } } },
+    onChange: { control: false, description: "Called with the new muted value", table: { type: { summary: "(muted: boolean) => void" } } },
+    inline: { control: false, description: "In normal flow instead of the corner (preview only)", table: { type: { summary: "boolean" } } },
+  },
+  args: { muted: false, activity: false, inline: true },
+};
+
+export const AlertsOn = { name: "Alerts on" };
+export const AlertsOff = { name: "Alerts off", args: { muted: true } };
+export const InTheActivity = { name: "In the Activity", args: { activity: true } };

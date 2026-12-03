@@ -29,6 +29,10 @@ const groups = [
           [["text-radio-selected", T["radio-selected"], "Selected radio option"]],
         ],
       },
+      {
+        title: "Notices",
+        rows: [[["text-notice", T.notice, "Sync notice and toast"]]],
+      },
     ],
   },
   {
@@ -50,6 +54,10 @@ const groups = [
           [["bg-radio-selected", B["radio-selected"], "Selected radio option"]],
         ],
       },
+      {
+        title: "Notices",
+        rows: [[["bg-notice", B.notice, "Sync notice and toast"]]],
+      },
     ],
   },
   {
@@ -58,6 +66,7 @@ const groups = [
       {
         rows: [
           [["border-subtle", THEME.borderColor.subtle, "Cards and control outlines"]],
+          [["border-faint", THEME.borderColor.faint, "Tooltip hairline"]],
           [["ring-radio", R.radio, "Radio option"], hover("ring-radio-hover", R["radio-hover"])],
           [["ring-radio-selected", R["radio-selected"], "Selected radio option"]],
         ],
