@@ -788,7 +788,7 @@ function PomodoroTimer() {
       : null;
   // Always rendered (second child of every screen's root), so screen readers announce changes.
   const syncNotice = (
-    <div className="fixed top-2 left-0 w-full flex justify-center px-4 pointer-events-none z-[60]" role="status">
+    <div className="fixed left-0 w-full flex justify-center px-4 pointer-events-none z-[60]" style={{ top: "calc(0.5rem + var(--sait))" }} role="status">
       {syncNoticeText && (
         <div className="pointer-events-auto max-w-sm px-3 py-1 rounded-2xl bg-notice text-notice type-caption text-center">
           {syncNoticeText}
