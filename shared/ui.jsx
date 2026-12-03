@@ -351,7 +351,10 @@ function Tooltip({ text, side = "top", className = "", inert, children }) {
   return (
     <span inert={inert ? "" : undefined} className={`has-tip ${anchor} inline-flex ${className}`}>
       {children}
-      <span aria-hidden="true" className={`tip ${hold ? "tip-hold" : ""} ${place} px-2 py-1 rounded-lg bg-page text-primary border border-subtle shadow-md type-caption`}>
+      <span aria-hidden="true" className={`tip ${hold ? "tip-hold" : ""} ${place} px-2 py-1 rounded-lg bg-page text-primary type-caption`}
+        // a faint hairline and a soft shadow: just enough to lift the white tooltip off a white page
+        style={{ boxShadow: "0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 6px rgb(0 0 0 / 0.08)" }}
+      >
         {text}
       </span>
     </span>
