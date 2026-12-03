@@ -296,56 +296,106 @@ function About({ inert, activity = false }) {
 // Mute button in the page's top right corner: a personal setting, apart from the timer controls,
 // which act on the shared timer. A toggle button: its name stays "Mute sound" and aria-pressed
 // says whether it's on.
-// After a press the new icon "pops" (shrinks a little and springs back), so the change is noticeable;
-// not on first render, and not with "reduce motion" (the pages turn animations off then).
-const soundPopStyle = document.createElement("style");
-soundPopStyle.textContent = `
-  @keyframes sound-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-  .sound-pop { animation: sound-pop 220ms ease-out; }
+// Small animations and the hover tooltips, as plain CSS (the pages turn all animations off with
+// "reduce motion"):
+// - speaker-wiggle: the speaker rocks briefly when the sound is switched on or off
+// - reset-spin: the Reset arrow turns once, since resetting a paused 25:00 changes nothing visible
+// - toast-in: the toast slides up
+// - tip: a tooltip over an icon-only button, on hover (after a short pause, on devices that can
+//   hover) and on keyboard focus; screen readers get the button's own name instead
+const uiStyle = document.createElement("style");
+uiStyle.textContent = `
+  @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+  .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
+  @keyframes reset-spin { from { transform: rotate(0); } to { transform: rotate(-360deg); } }
+  .reset-spin { animation: reset-spin 450ms ease-in-out; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
   .toast-in { animation: toast-in 200ms ease-out; }
+  .tip { position: absolute; z-index: 30; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 120ms; }
+  @media (hover: hover) { .has-tip:hover .tip { opacity: 1; transition-delay: 300ms; } }
+  .has-tip:has(:focus-visible) .tip { opacity: 1; }
 `;
-document.head.appendChild(soundPopStyle);
+document.head.appendChild(uiStyle);
 
-// toast: in the Activity, a short note at the bottom ("Sound off for you") makes clear the setting
-// is personal and doesn't mute the others; the site has one person, so it doesn't need one.
-function SoundToggle({ inert, toast = false }) {
+// Wraps an icon-only button with a tooltip naming what it does. side: "top" (centered above) or
+// "bottom-end" (below, right-aligned, for a button in the page's top right corner). className
+// positions the wrapper (e.g. "absolute top-3 right-3").
+function Tooltip({ text, side = "top", className = "", inert, children }) {
+  const place = side === "top" ? "bottom-full mb-2 left-1/2 -translate-x-1/2" : "top-full mt-1 right-0";
+  // the tooltip is placed against the wrapper; one positioned by className already anchors it
+  const anchor = /\b(absolute|fixed)\b/.test(className) ? "" : "relative";
+  return (
+    <span inert={inert ? "" : undefined} className={`has-tip ${anchor} inline-flex ${className}`}>
+      {children}
+      <span aria-hidden="true" className={`tip ${place} px-2 py-1 rounded-lg bg-notice text-notice type-caption`}>
+        {text}
+      </span>
+    </span>
+  );
+}
+
+// The sound button's icon: the speaker with its waves, struck through when muted. The slash draws
+// itself in (and retracts) and the speaker rocks, so the switch is noticeable. A mask cuts a gap
+// around the slash, whatever the background.
+function SoundIcon({ muted, animate }) {
+  const maskId = useId();
+  const slash = { strokeDasharray: 1, strokeDashoffset: muted ? 0 : 1, transition: "stroke-dashoffset 250ms ease-out" };
+  return (
+    <svg
+      viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true" focusable="false" style={{ width: "1.25rem", height: "1.25rem" }}
+    >
+      <mask id={maskId}>
+        <rect width="24" height="24" fill="white" />
+        <path d="m2 2 20 20" stroke="black" strokeWidth="6" pathLength="1" style={slash} />
+      </mask>
+      <g mask={`url(#${maskId})`}>
+        <path key={animate} d={SPEAKER} className={animate ? "speaker-wiggle" : ""} />
+        <path d="M16 9a5 5 0 0 1 0 6" />
+        <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+      </g>
+      <path d="m2 2 20 20" pathLength="1" style={slash} />
+    </svg>
+  );
+}
+
+// The toast at the bottom confirms the switch; in the Activity (activity) it adds that the setting
+// is personal and doesn't mute the others.
+function SoundToggle({ inert, activity = false }) {
   const muted = useSoundMuted();
-  const [pressed, setPressed] = useState(false);
-  const [toastKey, setToastKey] = useState(0); // 0 = no toast; bumped on every press
+  const [presses, setPresses] = useState(0); // 0 until the first press: no animation, no toast
+  const [toastOn, setToastOn] = useState(false);
   useEffect(() => {
-    if (!toastKey) return;
-    const hide = setTimeout(() => setToastKey(0), 2000);
+    if (!presses) return;
+    setToastOn(true);
+    const hide = setTimeout(() => setToastOn(false), 2000);
     return () => clearTimeout(hide);
-  }, [toastKey]);
+  }, [presses]);
   return (
     <>
-    <button
-      type="button"
-      inert={inert ? "" : undefined}
-      onClick={() => {
-        setPressed(true);
-        setSoundMuted(!muted);
-        if (toast) setToastKey((k) => k + 1);
-      }}
-      aria-pressed={muted}
-      aria-label="Mute sound"
-      title={muted ? "Sound off" : "Sound on"}
-      className="absolute top-3 right-3 z-10 flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
-    >
-      {/* keyed by state, so each press mounts the icon afresh and the animation plays again */}
-      <span key={String(muted)} className={`flex ${pressed ? "sound-pop" : ""}`}>
-        {muted ? <VolumeOffIcon size={20} /> : <VolumeIcon size={20} />}
-      </span>
-    </button>
-      {toastKey > 0 && (
-        // centered by the full-width row, since the toast's own transform is taken by the animation
-        <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center pointer-events-none">
-          <span key={toastKey} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
-            {muted ? "Sound off for you" : "Sound on for you"}
-          </span>
-        </div>
-      )}
+    <Tooltip text={muted ? "Unmute sound" : "Mute sound"} side="bottom-end" className="absolute top-3 right-3 z-10" inert={inert}>
+      <button
+        type="button"
+        onClick={() => {
+          setSoundMuted(!muted);
+          setPresses((n) => n + 1);
+        }}
+        aria-pressed={muted}
+        aria-label="Mute sound"
+        className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
+      >
+        <SoundIcon muted={muted} animate={presses} />
+      </button>
+    </Tooltip>
+    {toastOn && (
+      // centered by the full-width row, since the toast's own transform is taken by the animation
+      <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center pointer-events-none">
+        <span key={presses} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
+          {muted ? "Sound off" : "Sound on"}
+          {activity && " (only for you)"}
+        </span>
+      </div>
+    )}
     </>
   );
 }
@@ -410,9 +460,11 @@ function RoundsStepper({ label, value, onChange }) {
     <div role="group" aria-labelledby={labelId} className="w-full flex flex-col items-start gap-2">
       <div id={labelId} className="type-control text-label">{label}</div>
       <div className="flex items-stretch rounded-xl border border-subtle">
-        <button type="button" aria-label="Fewer rounds" onClick={fewer} className={`${step} rounded-l-xl`}>
-          <MinusIcon size={20} />
-        </button>
+        <Tooltip text="Fewer rounds">
+          <button type="button" aria-label="Fewer rounds" onClick={fewer} className={`${step} rounded-l-xl`}>
+            <MinusIcon size={20} />
+          </button>
+        </Tooltip>
         <span className="w-24 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
           <span className="flex items-baseline gap-1.5 tabular-nums">
             {noLimit ? (
@@ -428,9 +480,11 @@ function RoundsStepper({ label, value, onChange }) {
             )}
           </span>
         </span>
-        <button type="button" aria-label="More rounds" onClick={more} className={`${step} rounded-r-xl`}>
-          <PlusIcon size={20} />
-        </button>
+        <Tooltip text="More rounds">
+          <button type="button" aria-label="More rounds" onClick={more} className={`${step} rounded-r-xl`}>
+            <PlusIcon size={20} />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );
