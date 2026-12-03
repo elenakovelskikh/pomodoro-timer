@@ -15,8 +15,9 @@ export default {
     secondsLeft: { control: { type: "number", min: 0 }, description: "Time left, in seconds", table: { type: { summary: "number" } } },
     round: { control: { type: "number", min: 1 }, description: "Round number (Focus only)", table: { type: { summary: "number" } } },
     completed: { control: { type: "number", min: 0 }, description: "Completed rounds (state done only)", table: { type: { summary: "number" } } },
+    alertsOff: { control: "boolean", description: "This participant muted the alerts: struck-through speaker in the corner", table: { type: { summary: "boolean" } } },
   },
-  args: { width: 150, height: 150, mode: "focus", state: "running", progress: 0.35, secondsLeft: 975, round: 1, completed: 4 },
+  args: { width: 150, height: 150, mode: "focus", state: "running", progress: 0.35, secondsLeft: 975, round: 1, completed: 4, alertsOff: false },
   decorators: [(Story) => <div className="border border-subtle rounded-xl overflow-hidden"><Story /></div>],
 };
 
@@ -24,3 +25,4 @@ export const Running = {};
 export const Paused = { args: { state: "paused" } };
 export const Break = { args: { mode: "break", secondsLeft: 180, progress: 0.4 } };
 export const Done = { args: { state: "done" } };
+export const AlertsOff = { name: "Alerts off", args: { alertsOff: true }, parameters: { docs: { description: { story: "Only this participant's tile shows it; sound on shows nothing." } } } };

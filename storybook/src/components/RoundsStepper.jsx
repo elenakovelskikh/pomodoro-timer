@@ -1,8 +1,9 @@
 import React, { useId } from "react";
 import { MinusIcon, PlusIcon } from "./Icons";
+import { Tooltip } from "./Tooltip";
 
 // value: a number of rounds, or null for "no limit" (shown as the infinity sign).
-// The value is a polite live region, read out after each press.
+// The value is a polite live region, read out after each press. Both buttons have tooltips.
 export function RoundsStepper({ label = "Label", value = null, onChange = () => {} }) {
   const labelId = useId();
   const noLimit = value === null;
@@ -17,9 +18,11 @@ export function RoundsStepper({ label = "Label", value = null, onChange = () => 
     <div role="group" aria-labelledby={labelId} className="w-full flex flex-col items-start gap-2">
       <div id={labelId} className="type-control text-label">{label}</div>
       <div className="flex items-stretch rounded-xl border border-subtle">
-        <button type="button" aria-label="Fewer rounds" onClick={fewer} className={`${step} rounded-l-xl`}>
-          <MinusIcon size={20} />
-        </button>
+        <Tooltip text="Fewer rounds">
+          <button type="button" aria-label="Fewer rounds" onClick={fewer} className={`${step} rounded-l-xl`}>
+            <MinusIcon size={20} />
+          </button>
+        </Tooltip>
         <span className="w-24 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
           <span className="flex items-baseline gap-1.5 tabular-nums">
             {noLimit ? (
@@ -35,9 +38,11 @@ export function RoundsStepper({ label = "Label", value = null, onChange = () => 
             )}
           </span>
         </span>
-        <button type="button" aria-label="More rounds" onClick={more} className={`${step} rounded-r-xl`}>
-          <PlusIcon size={20} />
-        </button>
+        <Tooltip text="More rounds">
+          <button type="button" aria-label="More rounds" onClick={more} className={`${step} rounded-r-xl`}>
+            <PlusIcon size={20} />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );
