@@ -377,7 +377,10 @@ function Tooltip({ text, side = "top", className = "", inert, children }) {
 // around the slash, whatever the background.
 function SoundIcon({ muted, animate }) {
   const maskId = useId();
-  const slash = { strokeDasharray: 1, strokeDashoffset: muted ? 0 : 1, transition: "stroke-dashoffset 250ms ease-out" };
+  // The slash draws in by sliding a one-length dash onto the path. The gap after it is 3, not 1: with
+  // a gap of 1 the next dash starts exactly at the path's end, and Safari/iOS draws that zero-length
+  // dash as a round-cap dot by the speaker even when the slash is hidden.
+  const slash = { strokeDasharray: "1 3", strokeDashoffset: muted ? 0 : 1.05, transition: "stroke-dashoffset 250ms ease-out" };
   return (
     <svg
       viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
