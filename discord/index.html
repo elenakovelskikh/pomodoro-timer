@@ -852,21 +852,25 @@ function PomodoroTimer() {
     return (
       <div className="relative w-full flex flex-col items-center justify-center bg-page overflow-hidden" style={{ height: "100vh", ...modeVars }}>
         {announcer}
-        {/* whether the end sound is on for you (a personal setting, see SoundToggle) */}
-        <span
-          role="img"
-          aria-label={muted ? "Sound off" : "Sound on"}
-          className="absolute text-secondary"
-          style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
-        >
-          {muted ? <VolumeOffIcon size={Math.max(12, px(20))} /> : <VolumeIcon size={Math.max(12, px(20))} />}
-        </span>
+        {/* shown only when your end sound is off (a personal setting, see SoundToggle); sound on is
+            the usual state and needs no mark */}
+        {muted && (
+          <span
+            role="img"
+            aria-label="Sound off"
+            className="absolute text-secondary"
+            style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
+          >
+            <VolumeOffIcon size={Math.max(12, px(20))} />
+          </span>
+        )}
         <div className="font-bold tracking-wide uppercase text-mode" style={{ fontSize: px(20), lineHeight: 1 }}>
           {sessionComplete ? "Done" : MODES[mode].label}
         </div>
         <div
           className={`relative ${isTransitioning ? "animate-pulse" : ""}`}
-          style={{ width: px(288), height: px(288), marginTop: px(24) }}
+          // 4px closer to the mode label than the scaled full-view gap: on a small tile that gap looked loose
+          style={{ width: px(288), height: px(288), marginTop: Math.max(2, px(24) - 4) }}
         >
           <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
             <circle cx="140" cy="140" r={radius} fill="none" className="stroke-ring-track" strokeWidth="10" />
