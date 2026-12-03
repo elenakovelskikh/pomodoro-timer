@@ -490,6 +490,7 @@ function PomodoroTimer() {
   const [syncAttempt, setSyncAttempt] = useState(0);
   const [connected, setConnected] = useState(true);
   const [, setTick] = useState(0);
+  const muted = useSoundMuted();
 
   // the shared clock when syncing, so every participant computes the same countdown
   const now = () => (syncRef.current ? syncRef.current.now() : Date.now());
@@ -849,8 +850,17 @@ function PomodoroTimer() {
       : centerLabel;
     // Sizes are scaled inline (the text styles' fixed sizes would not fit); colors are tokens.
     return (
-      <div className="w-full flex flex-col items-center justify-center bg-page overflow-hidden" style={{ height: "100vh", ...modeVars }}>
+      <div className="relative w-full flex flex-col items-center justify-center bg-page overflow-hidden" style={{ height: "100vh", ...modeVars }}>
         {announcer}
+        {/* whether the end sound is on for you (a personal setting, see SoundToggle) */}
+        <span
+          role="img"
+          aria-label={muted ? "Sound off" : "Sound on"}
+          className="absolute text-secondary"
+          style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
+        >
+          {muted ? <VolumeOffIcon size={Math.max(12, px(20))} /> : <VolumeIcon size={Math.max(12, px(20))} />}
+        </span>
         <div className="font-bold tracking-wide uppercase text-mode" style={{ fontSize: px(20), lineHeight: 1 }}>
           {sessionComplete ? "Done" : MODES[mode].label}
         </div>
@@ -1023,6 +1033,7 @@ function PomodoroTimer() {
           </Dialog>
         )}
         </main>
+        <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} />
         <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" />
       </div>
@@ -1252,6 +1263,7 @@ function PomodoroTimer() {
         )}
       </main>
       </div>
+      <SoundToggle inert={!setupComplete || endSessionModalOpen} />
       <About inert={!setupComplete || endSessionModalOpen} activity />
       <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" />
     </div>
