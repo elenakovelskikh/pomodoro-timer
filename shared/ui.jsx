@@ -152,7 +152,8 @@ const MinusIcon = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="1
 const PlusIcon = (props) => <Icon {...props}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const SPEAKER = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z";
 const VolumeIcon = (props) => <Icon {...props}><path d={SPEAKER} /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></Icon>;
-const VolumeOffIcon = (props) => <Icon {...props}><path d={SPEAKER} /><line x1="22" x2="16" y1="9" y2="15" /><line x1="16" x2="22" y1="9" y2="15" /></Icon>;
+// Lucide "volume-off": the speaker struck through — a slash reads as "off", like mic-off or bell-off
+const VolumeOffIcon = (props) => <Icon {...props}><path d="M16 9a5 5 0 0 1 .95 2.293" /><path d="M19.364 5.636a9 9 0 0 1 1.889 9.96" /><path d="m2 2 20 20" /><path d="m7 7-.587.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298V11" /><path d="M9.828 4.172A.686.686 0 0 1 11 4.657v.686" /></Icon>;
 
 // A proper ARIA radiogroup: one tab stop for the whole group (only the checked option is in the
 // tab order), Left/Up and Right/Down move the checked option and keyboard focus together.
