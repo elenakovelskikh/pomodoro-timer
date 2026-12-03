@@ -1,5 +1,6 @@
 import React from "react";
 import { MODES, formatTime } from "../tokens";
+import { VolumeOffIcon } from "./Icons";
 
 // Discord Activity only: what the Activity shows as a small tile (about 150px square on a phone)
 // when it's minimised next to the participants' video. The full layout doesn't fit there, so the
@@ -8,8 +9,13 @@ import { MODES, formatTime } from "../tokens";
 // fixed sizes wouldn't fit); colors are tokens. The caption is the one thing not scaled all the
 // way down, since 14px would become unreadable.
 //
+// The ring sits 4px closer to the mode label than the scaled full-view gap, which looked loose on
+// a small tile. alertsOff: this participant muted the end-of-round alerts (see SoundToggle); the
+// tile then shows the struck-through speaker in its top right corner. Sound on is the usual state
+// and shows nothing.
+//
 // state: "notStarted" | "running" | "paused" | "transition" (a segment just ended) | "done"
-export function CompactTile({ width = 150, height = 150, mode = "focus", state = "running", progress = 0.35, secondsLeft = 975, round = 1, completed = 0 }) {
+export function CompactTile({ width = 150, height = 150, mode = "focus", state = "running", progress = 0.35, secondsLeft = 975, round = 1, completed = 0, alertsOff = false }) {
   const { label, arc: arcColor, accent, accentHover } = MODES[mode];
   const k = Math.min((width * 0.92) / 288, (height * 0.92) / (20 + 24 + 288));
   const px = (n) => n * k;
@@ -31,13 +37,18 @@ export function CompactTile({ width = 150, height = 150, mode = "focus", state =
     : "";
   return (
     <div
-      className="flex flex-col items-center justify-center bg-page overflow-hidden"
+      className="relative flex flex-col items-center justify-center bg-page overflow-hidden"
       style={{ width, height, "--mode-accent": accent, "--mode-accent-hover": accentHover }}
     >
+      {alertsOff && (
+        <span role="img" aria-label="Alerts off" className="absolute text-secondary" style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}>
+          <VolumeOffIcon size={Math.max(12, px(20))} />
+        </span>
+      )}
       <div className="font-bold tracking-wide uppercase text-mode" style={{ fontSize: px(20), lineHeight: 1 }}>
         {done ? "Done" : label}
       </div>
-      <div className={`relative ${transition ? "animate-pulse" : ""}`} style={{ width: px(288), height: px(288), marginTop: px(24) }}>
+      <div className={`relative ${transition ? "animate-pulse" : ""}`} style={{ width: px(288), height: px(288), marginTop: Math.max(2, px(24) - 4) }}>
         <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
           <circle cx="140" cy="140" r={radius} fill="none" className="stroke-ring-track" strokeWidth="10" />
           {!done && secondsLeft > 0 && (

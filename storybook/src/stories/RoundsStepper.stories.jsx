@@ -8,7 +8,7 @@ const render = (args) => (
 
 export default {
   title: "Components/RoundsStepper",
-  parameters: { docs: { description: { component: "Number of rounds, from 1 to 16 or no limit (∞). The values go round in a loop, so neither button is ever disabled." } } },
+  parameters: { docs: { description: { component: "Number of rounds, from 1 to 16 or no limit (∞). The values go round in a loop, so neither button is ever disabled. Both buttons have tooltips (Fewer rounds, More rounds)." } } },
   component: RoundsStepper,
   tags: ["autodocs"],
   render,
