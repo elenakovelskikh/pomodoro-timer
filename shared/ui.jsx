@@ -98,11 +98,36 @@ const PENTATONIC_CLIMB = [
 
 function playSound(kind, delayMs = 0) {
   // kind: "focusEnd" — a focus round just finished, "breakEnd" — a break just finished
+  if (soundMuted) return () => {};
   return playNotes(kind === "focusEnd" ? FANFARE_EXTENDED : PENTATONIC_CLIMB, delayMs);
 }
 
 // how long each melody actually plays, used to hold off starting the next round
 const SOUND_DURATION_MS = { focusEnd: 1900, breakEnd: 1400 };
+
+// Sound on/off: a personal setting for this device only — in the Activity it is never shared with
+// the room, so one person can mute the end sounds without muting them for everyone. Kept in the
+// browser's storage so it's remembered next time; if storage is blocked, it lasts until reload.
+const SOUND_KEY = "violet-tomato-sound";
+let soundMuted = false;
+try { soundMuted = localStorage.getItem(SOUND_KEY) === "off"; } catch (err) {}
+function setSoundMuted(muted) {
+  soundMuted = muted;
+  try {
+    if (muted) localStorage.setItem(SOUND_KEY, "off");
+    else localStorage.removeItem(SOUND_KEY);
+  } catch (err) {}
+  window.dispatchEvent(new Event("soundmutedchange"));
+}
+function useSoundMuted() {
+  const [muted, setMuted] = useState(soundMuted);
+  useEffect(() => {
+    const update = () => setMuted(soundMuted);
+    window.addEventListener("soundmutedchange", update);
+    return () => window.removeEventListener("soundmutedchange", update);
+  }, []);
+  return muted;
+}
 
 // size is given in px at the default 16px root font size and rendered in rem, so icons scale with text
 function Icon({ children, size = 18, className, style }) {
@@ -125,6 +150,9 @@ const ChevronDownIcon = (props) => <Icon {...props}><path d="m6 9 6 6 6-6" /></I
 const ChevronUpIcon = (props) => <Icon {...props}><path d="m18 15-6-6-6 6" /></Icon>;
 const MinusIcon = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const PlusIcon = (props) => <Icon {...props}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
+const SPEAKER = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z";
+const VolumeIcon = (props) => <Icon {...props}><path d={SPEAKER} /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></Icon>;
+const VolumeOffIcon = (props) => <Icon {...props}><path d={SPEAKER} /><line x1="22" x2="16" y1="9" y2="15" /><line x1="16" x2="22" y1="9" y2="15" /></Icon>;
 
 // A proper ARIA radiogroup: one tab stop for the whole group (only the checked option is in the
 // tab order), Left/Up and Right/Down move the checked option and keyboard focus together.
@@ -261,6 +289,26 @@ function About({ inert, activity = false }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// Mute button in the page's top right corner: a personal setting, apart from the timer controls,
+// which act on the shared timer. A toggle button: its name stays "Mute sound" and aria-pressed
+// says whether it's on.
+function SoundToggle({ inert }) {
+  const muted = useSoundMuted();
+  return (
+    <button
+      type="button"
+      inert={inert ? "" : undefined}
+      onClick={() => setSoundMuted(!muted)}
+      aria-pressed={muted}
+      aria-label="Mute sound"
+      title={muted ? "Sound off" : "Sound on"}
+      className="absolute top-3 right-3 z-10 flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
+    >
+      {muted ? <VolumeOffIcon size={20} /> : <VolumeIcon size={20} />}
+    </button>
   );
 }
 

@@ -613,6 +613,7 @@ function PomodoroTimer() {
           </Dialog>
         )}
         </main>
+        <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} />
         <About inert={addRoundsModalOpen || newSessionModalOpen} />
         <Credit inert={addRoundsModalOpen || newSessionModalOpen} />
       </div>
@@ -826,6 +827,7 @@ function PomodoroTimer() {
         )}
       </main>
       </div>
+      <SoundToggle inert={!setupComplete} />
       <About inert={!setupComplete} />
       <Credit inert={!setupComplete} />
     </div>
