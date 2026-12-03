@@ -314,6 +314,17 @@ function About({ inert, activity = false }) {
 //   hover) and on keyboard focus; screen readers get the button's own name instead
 const uiStyle = document.createElement("style");
 uiStyle.textContent = `
+  /* Safe areas (iPhone status bar, notch, home indicator). Inside Discord's mobile app the Activity
+     fills the whole screen and Discord passes the insets as --discord-safe-area-inset-*; elsewhere
+     env() applies (0 on the website, which doesn't extend under the status bar). Per Discord's docs. */
+  :root {
+    --sait: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --saib: var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --sail: var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px));
+    --sair: var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  }
+  .safe-top-right { top: calc(0.75rem + var(--sait)); right: calc(0.75rem + var(--sair)); }
+  .safe-bottom { bottom: calc(1.5rem + var(--saib)); }
   @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
   .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
   @keyframes wave-ripple { 0% { transform: translateX(0); opacity: 1; } 35% { transform: translateX(2px); opacity: 0.4; } 70% { transform: translateX(-0.5px); opacity: 1; } 100% { transform: translateX(0); } }
@@ -366,7 +377,10 @@ function Tooltip({ text, side = "top", className = "", inert, children }) {
 // around the slash, whatever the background.
 function SoundIcon({ muted, animate }) {
   const maskId = useId();
-  const slash = { strokeDasharray: 1, strokeDashoffset: muted ? 0 : 1, transition: "stroke-dashoffset 250ms ease-out" };
+  // The slash draws in by sliding a one-length dash onto the path. The gap after it is 3, not 1: with
+  // a gap of 1 the next dash starts exactly at the path's end, and Safari/iOS draws that zero-length
+  // dash as a round-cap dot by the speaker even when the slash is hidden.
+  const slash = { strokeDasharray: "1 3", strokeDashoffset: muted ? 0 : 1.05, transition: "stroke-dashoffset 250ms ease-out" };
   return (
     <svg
       viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -400,7 +414,7 @@ function SoundToggle({ inert, activity = false }) {
   }, [presses]);
   return (
     <>
-    <Tooltip text={muted ? "Unmute alerts" : "Mute alerts"} side="bottom-end" className="absolute top-3 right-3 z-10" inert={inert}>
+    <Tooltip text={muted ? "Unmute alerts" : "Mute alerts"} side="bottom-end" className="absolute safe-top-right z-10" inert={inert}>
       <button
         type="button"
         onClick={() => {
@@ -417,7 +431,7 @@ function SoundToggle({ inert, activity = false }) {
     </Tooltip>
     {toastOn && (
       // centered by the full-width row, since the toast's own transform is taken by the animation
-      <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center pointer-events-none">
+      <div className="fixed inset-x-0 safe-bottom z-50 flex justify-center pointer-events-none">
         <span key={presses} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
           {muted ? "Alerts off" : "Alerts on"}
           {activity && " (only for you)"}
