@@ -96,6 +96,7 @@ const MODES = {
 
 function PomodoroTimer() {
   const [mode, setMode] = useState("focus");
+  const [resetSpins, setResetSpins] = useState(0); // bumped on each Reset press, to replay its icon turn
   const [secondsLeft, setSecondsLeft] = useState(FOCUS_MIN * 60);
   const [segmentTotal, setSegmentTotal] = useState(FOCUS_MIN * 60);
   const [isRunning, setIsRunning] = useState(false);
@@ -731,15 +732,22 @@ function PomodoroTimer() {
         </div>
 
         <div className="flex items-center gap-5 mt-6">
+          <Tooltip text="Reset round">
           <button
-            onClick={() => !isTransitioning && handleReset()}
+            onClick={() => {
+              if (isTransitioning) return;
+              setResetSpins((n) => n + 1);
+              handleReset();
+            }}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
             aria-label="Reset current round"
-            title="Reset current round"
           >
-            <RotateCcwIcon size={20} />
+            <span key={resetSpins} className={`flex ${resetSpins ? "reset-spin" : ""}`}>
+              <RotateCcwIcon size={20} />
+            </span>
           </button>
+          </Tooltip>
           {(() => {
             const buttonLabel = isTransitioning
               ? preTransitionLabel
@@ -750,12 +758,12 @@ function PomodoroTimer() {
               : "Resume";
             const looksActive = buttonLabel === "Pause";
             return (
+              <Tooltip text={buttonLabel}>
               <button
                 ref={playPauseRef}
                 onClick={() => !isTransitioning && handlePlayPause()}
                 aria-disabled={isTransitioning || undefined}
                 aria-label={buttonLabel}
-                title={buttonLabel}
                 className={`flex items-center justify-center h-14 w-14 rounded-full aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${
                   looksActive ? "bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover" : "bg-button-mode hover:bg-button-mode-hover text-button-primary"
                 }`}
@@ -763,17 +771,19 @@ function PomodoroTimer() {
               >
                 {looksActive ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
               </button>
+              </Tooltip>
             );
           })()}
+          <Tooltip text="Skip">
           <button
             onClick={() => !isTransitioning && handleSkip()}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
             aria-label="Skip"
-            title="Skip"
           >
             <SkipForwardIcon size={20} />
           </button>
+          </Tooltip>
         </div>
 
         {/* The first button is the same element in every mode (only its text and action change),
