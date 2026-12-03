@@ -296,20 +296,57 @@ function About({ inert, activity = false }) {
 // Mute button in the page's top right corner: a personal setting, apart from the timer controls,
 // which act on the shared timer. A toggle button: its name stays "Mute sound" and aria-pressed
 // says whether it's on.
-function SoundToggle({ inert }) {
+// After a press the new icon "pops" (shrinks a little and springs back), so the change is noticeable;
+// not on first render, and not with "reduce motion" (the pages turn animations off then).
+const soundPopStyle = document.createElement("style");
+soundPopStyle.textContent = `
+  @keyframes sound-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .sound-pop { animation: sound-pop 220ms ease-out; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
+  .toast-in { animation: toast-in 200ms ease-out; }
+`;
+document.head.appendChild(soundPopStyle);
+
+// toast: in the Activity, a short note at the bottom ("Sound off for you") makes clear the setting
+// is personal and doesn't mute the others; the site has one person, so it doesn't need one.
+function SoundToggle({ inert, toast = false }) {
   const muted = useSoundMuted();
+  const [pressed, setPressed] = useState(false);
+  const [toastKey, setToastKey] = useState(0); // 0 = no toast; bumped on every press
+  useEffect(() => {
+    if (!toastKey) return;
+    const hide = setTimeout(() => setToastKey(0), 2000);
+    return () => clearTimeout(hide);
+  }, [toastKey]);
   return (
+    <>
     <button
       type="button"
       inert={inert ? "" : undefined}
-      onClick={() => setSoundMuted(!muted)}
+      onClick={() => {
+        setPressed(true);
+        setSoundMuted(!muted);
+        if (toast) setToastKey((k) => k + 1);
+      }}
       aria-pressed={muted}
       aria-label="Mute sound"
       title={muted ? "Sound off" : "Sound on"}
       className="absolute top-3 right-3 z-10 flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
     >
-      {muted ? <VolumeOffIcon size={20} /> : <VolumeIcon size={20} />}
+      {/* keyed by state, so each press mounts the icon afresh and the animation plays again */}
+      <span key={String(muted)} className={`flex ${pressed ? "sound-pop" : ""}`}>
+        {muted ? <VolumeOffIcon size={20} /> : <VolumeIcon size={20} />}
+      </span>
     </button>
+      {toastKey > 0 && (
+        // centered by the full-width row, since the toast's own transform is taken by the animation
+        <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center pointer-events-none">
+          <span key={toastKey} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
+            {muted ? "Sound off for you" : "Sound on for you"}
+          </span>
+        </div>
+      )}
+    </>
   );
 }
 
