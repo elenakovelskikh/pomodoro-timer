@@ -59,14 +59,15 @@ function playNotes(notes, delayMs = 0) {
   const out = ctx.createGain();
   out.connect(ctx.destination);
   const now = ctx.currentTime + Math.max(0, delayMs) / 1000;
-  notes.forEach(({ freq, start, dur, gain = 0.22, type = "sine" }) => {
+  notes.forEach(({ freq, to, start, dur, gain = 0.22, type = "sine" }) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
-    osc.frequency.value = freq;
     const t0 = now + start;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur); // a glide, for the mute knock
     g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(gain, t0 + 0.02);
+    g.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.02, dur / 8));
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     osc.connect(g);
     g.connect(out);
@@ -104,6 +105,14 @@ function playSound(kind, delayMs = 0) {
 
 // how long each melody actually plays, used to hold off starting the next round
 const SOUND_DURATION_MS = { focusEnd: 1900, breakEnd: 1400 };
+
+// A short confirmation when the alerts are switched — played either way, so it bypasses the mute:
+// a low, dull knock when they go off, two quick notes when they come back on. Both much shorter
+// and quieter than the end-of-round melodies.
+function playToggleSound(muting) {
+  if (muting) playNotes([{ freq: 160, to: 110, start: 0, dur: 0.14, gain: 0.35 }]);
+  else playNotes([{ freq: 783.99, start: 0, dur: 0.09, gain: 0.12 }, { freq: 523.25, start: 0.08, dur: 0.14, gain: 0.12 }]);
+}
 
 // Sound on/off: a personal setting for this device only — in the Activity it is never shared with
 // the room, so one person can mute the end sounds without muting them for everyone. Kept in the
@@ -307,27 +316,42 @@ const uiStyle = document.createElement("style");
 uiStyle.textContent = `
   @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
   .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
+  @keyframes wave-ripple { 0% { transform: translateX(0); opacity: 1; } 35% { transform: translateX(2px); opacity: 0.4; } 70% { transform: translateX(-0.5px); opacity: 1; } 100% { transform: translateX(0); } }
+  .wave-ripple { animation: wave-ripple 380ms ease-out; }
+  .wave-ripple-late { animation: wave-ripple 380ms ease-out 60ms; }
   @keyframes reset-spin { from { transform: rotate(0); } to { transform: rotate(-360deg); } }
   .reset-spin { animation: reset-spin 450ms ease-in-out; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
   .toast-in { animation: toast-in 200ms ease-out; }
   .tip { position: absolute; z-index: 30; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 120ms; }
   @media (hover: hover) { .has-tip:hover .tip { opacity: 1; transition-delay: 300ms; } }
-  .has-tip:has(:focus-visible) .tip { opacity: 1; }
+  .has-tip:has(:focus-visible:not([data-quiet-focus])) .tip { opacity: 1; }
+  .has-tip .tip.tip-hold { opacity: 0; transition: none; }
 `;
 document.head.appendChild(uiStyle);
 
 // Wraps an icon-only button with a tooltip naming what it does. side: "top" (centered above) or
 // "bottom-end" (below, right-aligned, for a button in the page's top right corner). className
-// positions the wrapper (e.g. "absolute top-3 right-3").
+// positions the wrapper (e.g. "absolute top-3 right-3"). When the text changes (the button was
+// just pressed and now does the opposite), the tooltip disappears and comes back with the new
+// text only once the press animation is over (~0.4s with the usual 0.3s hover delay).
 function Tooltip({ text, side = "top", className = "", inert, children }) {
+  const [hold, setHold] = useState(false);
+  const firstText = useRef(text);
+  useEffect(() => {
+    if (text === firstText.current) return;
+    firstText.current = text;
+    setHold(true);
+    const release = setTimeout(() => setHold(false), 100);
+    return () => clearTimeout(release);
+  }, [text]);
   const place = side === "top" ? "bottom-full mb-2 left-1/2 -translate-x-1/2" : "top-full mt-1 right-0";
   // the tooltip is placed against the wrapper; one positioned by className already anchors it
   const anchor = /\b(absolute|fixed)\b/.test(className) ? "" : "relative";
   return (
     <span inert={inert ? "" : undefined} className={`has-tip ${anchor} inline-flex ${className}`}>
       {children}
-      <span aria-hidden="true" className={`tip ${place} px-2 py-1 rounded-lg bg-notice text-notice type-caption`}>
+      <span aria-hidden="true" className={`tip ${hold ? "tip-hold" : ""} ${place} px-2 py-1 rounded-lg bg-page text-primary border border-subtle shadow-md type-caption`}>
         {text}
       </span>
     </span>
@@ -350,9 +374,9 @@ function SoundIcon({ muted, animate }) {
         <path d="m2 2 20 20" stroke="black" strokeWidth="6" pathLength="1" style={slash} />
       </mask>
       <g mask={`url(#${maskId})`}>
-        <path key={animate} d={SPEAKER} className={animate ? "speaker-wiggle" : ""} />
-        <path d="M16 9a5 5 0 0 1 0 6" />
-        <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+        <path key={`s${animate}`} d={SPEAKER} className={animate ? "speaker-wiggle" : ""} />
+        <path key={`w${animate}`} d="M16 9a5 5 0 0 1 0 6" className={animate ? "wave-ripple" : ""} />
+        <path key={`W${animate}`} d="M19.364 18.364a9 9 0 0 0 0-12.728" className={animate ? "wave-ripple-late" : ""} />
       </g>
       <path d="m2 2 20 20" pathLength="1" style={slash} />
     </svg>
@@ -373,15 +397,16 @@ function SoundToggle({ inert, activity = false }) {
   }, [presses]);
   return (
     <>
-    <Tooltip text={muted ? "Unmute sound" : "Mute sound"} side="bottom-end" className="absolute top-3 right-3 z-10" inert={inert}>
+    <Tooltip text={muted ? "Unmute alerts" : "Mute alerts"} side="bottom-end" className="absolute top-3 right-3 z-10" inert={inert}>
       <button
         type="button"
         onClick={() => {
+          playToggleSound(!muted);
           setSoundMuted(!muted);
           setPresses((n) => n + 1);
         }}
         aria-pressed={muted}
-        aria-label="Mute sound"
+        aria-label="Mute alerts"
         className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
       >
         <SoundIcon muted={muted} animate={presses} />
@@ -391,7 +416,7 @@ function SoundToggle({ inert, activity = false }) {
       // centered by the full-width row, since the toast's own transform is taken by the animation
       <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center pointer-events-none">
         <span key={presses} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
-          {muted ? "Sound off" : "Sound on"}
+          {muted ? "Alerts off" : "Alerts on"}
           {activity && " (only for you)"}
         </span>
       </div>

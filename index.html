@@ -732,7 +732,7 @@ function PomodoroTimer() {
         </div>
 
         <div className="flex items-center gap-5 mt-6">
-          <Tooltip text="Reset round">
+          <Tooltip text={`Reset ${mode === "focus" ? "round" : "break"}`}>
           <button
             onClick={() => {
               if (isTransitioning) return;
@@ -741,7 +741,7 @@ function PomodoroTimer() {
             }}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label="Reset current round"
+            aria-label={`Reset ${mode === "focus" ? "round" : "break"}`}
           >
             <span key={resetSpins} className={`flex ${resetSpins ? "reset-spin" : ""}`}>
               <RotateCcwIcon size={20} />
@@ -774,12 +774,12 @@ function PomodoroTimer() {
               </Tooltip>
             );
           })()}
-          <Tooltip text="Skip">
+          <Tooltip text={`Skip ${mode === "focus" ? "round" : "break"}`}>
           <button
             onClick={() => !isTransitioning && handleSkip()}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label="Skip"
+            aria-label={`Skip ${mode === "focus" ? "round" : "break"}`}
           >
             <SkipForwardIcon size={20} />
           </button>

@@ -858,7 +858,7 @@ function PomodoroTimer() {
         {muted && (
           <span
             role="img"
-            aria-label="Sound off"
+            aria-label="Alerts off"
             className="absolute text-secondary"
             style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
           >
@@ -1166,7 +1166,7 @@ function PomodoroTimer() {
         {/* aria-disabled instead of disabled during the transition, so a button keeps keyboard
             focus while it's briefly unavailable (the reducer ignores the press anyway) */}
         <div className="flex items-center gap-5 mt-6">
-          <Tooltip text="Reset round">
+          <Tooltip text={`Reset ${mode === "work" ? "round" : "break"}`}>
           <button
             onClick={() => {
               if (isTransitioning) return;
@@ -1175,7 +1175,7 @@ function PomodoroTimer() {
             }}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label="Reset current round"
+            aria-label={`Reset ${mode === "work" ? "round" : "break"}`}
           >
             <span key={resetSpins} className={`flex ${resetSpins ? "reset-spin" : ""}`}>
               <RotateCcwIcon size={20} />
@@ -1208,12 +1208,12 @@ function PomodoroTimer() {
               </Tooltip>
             );
           })()}
-          <Tooltip text="Skip">
+          <Tooltip text={`Skip ${mode === "work" ? "round" : "break"}`}>
           <button
             onClick={() => !isTransitioning && handleSkip()}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label="Skip"
+            aria-label={`Skip ${mode === "work" ? "round" : "break"}`}
           >
             <SkipForwardIcon size={20} />
           </button>
