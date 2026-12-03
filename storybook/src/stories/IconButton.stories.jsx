@@ -14,6 +14,7 @@ export default {
     size: { control: "radio", options: ["md", "lg"], description: "md (44 px): Reset and Skip; lg (56 px): Play/Pause", table: { type: { summary: '"md" | "lg"' }, defaultValue: { summary: '"md"' } } },
     icon: { control: "select", options: Object.keys(ICONS), mapping: ICONS, description: "Icon inside the button", table: { type: { summary: "ReactNode" } } },
     label: { control: "text", description: "Accessible name and tooltip", table: { type: { summary: "string" } } },
+    tooltipOpen: { control: "boolean", description: "Show the tooltip without hovering (preview only)", table: { type: { summary: "boolean" } } },
     mode: modeArg,
     disabled: { control: "boolean", description: "Not clickable", table: { type: { summary: "boolean" } } },
     onClick: { action: "click", description: "Click handler", table: { type: { summary: "() => void" } } },
