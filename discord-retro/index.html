@@ -509,22 +509,6 @@ function useRoomState() {
   return { state, dispatch, now, loading: syncStatus === "loading", notice };
 }
 
-// A sound booked ahead on this device for `dueAt` (shared clock), so it plays on time even while
-// the Activity is minimised; re-booked when the time moves, cancelled when it goes away (pause,
-// stop, skip). Returns a ref to the booking, { at, cancel }.
-function useBookedSound(dueAt, notes, now) {
-  const booked = useRef({ at: null, cancel: null });
-  useEffect(() => {
-    const b = booked.current;
-    if (dueAt != null && b.at != null && Math.abs(dueAt - b.at) < 1000) return;
-    if (b.at != null && now() < b.at) b.cancel();
-    booked.current = { at: null, cancel: null };
-    if (dueAt == null || dueAt <= now()) return;
-    booked.current = { at: dueAt, cancel: playNotes(notes, dueAt - now()) };
-  });
-  return booked;
-}
-
 // ---- Views ----
 // stroke: the ring's thickness in its 280-unit drawing (10 on the full-size 18rem ring)
 function Ring({ mode, progress, showTip, pulse = false, stroke = 10, children }) {
@@ -707,23 +691,27 @@ function RetroScreen() {
     return () => clearTimeout(timeout);
   }, [breakEndAt]);
 
-  // Break melody: a break that runs out was booked ahead and plays on time; a skipped one (or one
-  // whose booking didn't happen) plays when "Break complete" appears, unless that was long ago.
-  const breakDue = s.pomoMode === "break" && pomoRunning && !breakEnding ? s.pomoSince + pomoTotalS * 1000 - s.pomoRunMs : null;
+  // Sounds play on each device when the time actually reaches zero, never booked ahead on the
+  // audio clock: on some devices that clock drifts from the real one and the sound came minutes
+  // early (as in the timer Activity). A minimised Activity checks the time about once a minute, so
+  // there its sound can be up to a minute late; one that ended over a minute and a half ago, as
+  // seen on coming back, stays silent.
+  // Break melody: when "Break complete" appears, whether the break ran out or was skipped.
   const wasBreakEnding = useRef(false);
-  const bookedBreak = useRef(null);
   useEffect(() => {
-    const b = bookedBreak.current?.current;
-    const playedOnTime = b?.at != null && breakEndAt != null && Math.abs(b.at - breakEndAt) < 1000 && audioCtx?.state === "running";
-    if (breakEnding && !wasBreakEnding.current && now() - breakEndAt < 90000 && !playedOnTime) playNotes(PENTATONIC_CLIMB);
+    if (breakEnding && !wasBreakEnding.current && now() - breakEndAt < 90000) playNotes(PENTATONIC_CLIMB);
     wasBreakEnding.current = breakEnding;
   }, [breakEnding]);
-  bookedBreak.current = useBookedSound(breakDue, PENTATONIC_CLIMB, now);
 
-  // Speaker: one sound, at zero, booked ahead while the turn runs. Pausing or stopping cancels it;
-  // past zero nothing is booked, so resuming in overtime stays quiet.
-  const speakerDue = spRunning && !over ? s.spSince + spTotal * 1000 - s.spRunMs : null;
-  useBookedSound(speakerDue, FANFARE_EXTENDED, now);
+  // Speaker: one sound, once per turn, when it reaches zero. Pausing before zero moves zero later;
+  // a turn paused and resumed in overtime has no zero ahead, so it stays quiet.
+  const zeroAt = spRunning && s.spRunMs < spTotal * 1000 ? s.spSince + spTotal * 1000 - s.spRunMs : null;
+  const zeroPlayed = useRef(null);
+  useEffect(() => {
+    if (zeroAt == null || t < zeroAt || zeroPlayed.current === zeroAt) return;
+    zeroPlayed.current = zeroAt;
+    if (t - zeroAt < 90000) playNotes(FANFARE_EXTENDED);
+  });
 
   if (loading) return <div className="min-h-screen w-full bg-page" />;
 
@@ -751,8 +739,8 @@ function RetroScreen() {
     </>
   );
   // While the zero sound plays, the ring pulses with "Time's up" (like "Break complete"). Worked
-  // out from the turn's own times, so it shows for everyone at once and not again after a pause.
-  const zeroAt = spRunning && s.spRunMs < spTotal * 1000 ? s.spSince + spTotal * 1000 - s.spRunMs : null;
+  // out from the turn's own times (zeroAt above), so it shows for everyone at once and not again
+  // after a pause.
   const timeUp = zeroAt != null && t >= zeroAt && t < zeroAt + SOUND_DURATION_MS.focusEnd;
   const speakerRing = (
     <Ring mode={role} progress={over ? 1 : 1 - spLeft / spTotal} showTip={!over} pulse={timeUp}>
