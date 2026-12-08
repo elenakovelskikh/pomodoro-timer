@@ -128,7 +128,7 @@ async function findRoom() {
 
 let db = null;
 
-// Usage counts: per day (UTC), how many times the Activity was opened and how many of those
+// Usage counts: per day (Berlin time, the same for every participant), how many times the Activity was opened and how many of those
 // opened a room nobody was in yet, i.e. started a new session. Just two numbers under
 // stats/<YYYY-MM-DD>, with no room ID and nothing about who opened it; see privacy.html.
 // Counted once per page load. A refused or failed write (e.g. the database rules don't allow
@@ -137,7 +137,7 @@ let countUsage = false;
 function recordUsage(stateRef) {
   if (!countUsage) return;
   countUsage = false;
-  const day = new Date().toISOString().slice(0, 10);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); // YYYY-MM-DD
   const one = firebase.database.ServerValue.increment(1);
   stateRef
     .once("value")
