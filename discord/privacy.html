@@ -30,12 +30,9 @@
 account and doesn't receive your name, avatar, messages, voice or video. There are no accounts and no cookies.</p>
 
 <h2>What is stored</h2>
-<p>So that everyone in the Activity sees the same timer, its state is kept in Google Firebase Realtime Database
-(Google LLC, USA; data stored in the EU, region europe-west1): the session settings, the current round or break and
-when it started, the log of completed rounds and breaks, and which popups are open. It is saved under a random ID
-that Discord gives each launch of the Activity, is not linked to any person and doesn't record who pressed what.</p>
-<p>The state is deleted automatically when the last participant leaves. A session left behind in rare cases is
-removed by hand.</p>
+<p>So that everyone in the Activity sees the same timer, the timer's state is kept in Google Firebase Realtime
+Database (Google LLC, USA; data stored in the EU). It isn't linked to any person and is deleted when the last
+participant leaves.</p>
 
 <h2>What is processed when you open it</h2>
 <p>Discord runs the Activity and passes its traffic through its own proxy, so the services below don't see your IP
