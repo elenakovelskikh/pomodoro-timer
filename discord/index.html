@@ -79,6 +79,7 @@ async function loadScript(src, attempts = 3) {
 async function findRoom() {
   const params = new URLSearchParams(location.search);
   if (!params.has("frame_id")) return params.get("room");
+  countUsage = true; // only real launches inside Discord are counted, not ?room= test tabs
 
   // Discord's proxy blocks direct requests to Firebase, so route its WebSocket through the URL
   // Mapping /rtdb → <database host> set in the Developer Portal. Firebase also hands clients a
@@ -127,6 +128,23 @@ async function findRoom() {
 
 let db = null;
 
+// Usage counts: per day (UTC), how many times the Activity was opened and how many of those
+// opened a room nobody was in yet, i.e. started a new session. Just two numbers under
+// stats/<YYYY-MM-DD>, with no room ID and nothing about who opened it; see privacy.html.
+// Counted once per page load. A refused or failed write (e.g. the database rules don't allow
+// stats/ yet) is only logged and doesn't affect the timer.
+let countUsage = false;
+function recordUsage(stateRef) {
+  if (!countUsage) return;
+  countUsage = false;
+  const day = new Date().toISOString().slice(0, 10);
+  const one = firebase.database.ServerValue.increment(1);
+  stateRef
+    .once("value")
+    .then((snap) => db.ref(`stats/${day}`).update(snap.exists() ? { opens: one } : { opens: one, sessions: one }))
+    .catch((err) => console.warn("Usage count not recorded:", err));
+}
+
 // Loads Firebase and opens the room. Kept while it works; after a failure the next call starts over
 // (only the scripts that didn't load are fetched again).
 let connecting = null;
@@ -141,6 +159,7 @@ function connect(roomId) {
     }
     const roomRef = db.ref(`rooms/${roomId.replace(/[.#$\[\]\/]/g, "_")}`);
     const stateRef = roomRef.child("state");
+    recordUsage(stateRef);
 
     // Devices' clocks disagree; Firebase reports how far this one is from the server's, so every
     // participant can compute the countdown against the same clock.
