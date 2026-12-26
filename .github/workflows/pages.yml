@@ -72,6 +72,24 @@ jobs:
               open(f"_site/{folder}/config.js", "w", encoding="utf-8").write("window.ACTIVITY_CONFIG = " + json.dumps(config) + ";\n")
           EOF
 
+      # Discord's proxy serves the pages fresh but lets devices keep scripts for 4 hours, so after a
+      # deploy a new page could run with the old design-tokens.js (no colors, no ring). Each local
+      # script gets its content's hash in the address: a changed file is a new address, never the old copy.
+      - name: Add versions to the script addresses
+        run: |
+          python3 - <<'EOF'
+          import hashlib, os, re
+          for page in ["index.html", "privacy.html", "retro.html", "discord/index.html", "discord-retro/index.html"]:
+              path = f"_site/{page}"
+              html = open(path, encoding="utf-8").read()
+              def versioned(m):
+                  file = os.path.join(os.path.dirname(path), m[2])
+                  return f'{m[1]}{m[2]}?v={hashlib.sha256(open(file, "rb").read()).hexdigest()[:10]}"'
+              html, count = re.subn(r'(<script\b[^>]*\bsrc=")((?!https?:|//)[^"?]+)"', versioned, html)
+              assert count or page == "privacy.html", page
+              open(path, "w", encoding="utf-8").write(html)
+          EOF
+
       - name: Build the Storybooks
         working-directory: storybook
         run: |
