@@ -1,8 +1,9 @@
 import React, { useId } from "react";
-import { MODES, formatTime } from "../tokens";
+import { ALL_MODES as MODES, formatTime } from "../tokens";
 
 // Pure view of the timer ring: everything it shows comes from props, no timers or state.
-// `round` is the "Round N" caption under the time; it only shows in Focus.
+// `round` is the "Round N" caption under the time; it only shows in Focus (and Meeting, the
+// retro page's name for a focus round).
 // `tipShadow`: how dark the soft shadow at the moving end of the arc is, at its center (0.4 in the
 // app; earlier 0.25). Only for comparing options in Storybook; the app has the value written in.
 export function TimerRing({ mode = "focus", progress = 0, secondsLeft = 25 * 60, round = 1, isTransitioning = false, tipShadow = 0.4 }) {
@@ -76,7 +77,7 @@ export function TimerRing({ mode = "focus", progress = 0, secondsLeft = 25 * 60,
             </div>
             <div className="type-display tabular-nums text-primary">{formatTime(secondsLeft)}</div>
             <div className="flex items-center justify-center type-body text-secondary h-[1.875rem] mt-3">
-              {mode === "focus" ? `Round ${round}` : ""}
+              {mode === "focus" || mode === "meeting" ? `Round ${round}` : ""}
             </div>
           </>
         )}

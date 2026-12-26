@@ -1,4 +1,4 @@
-// Translations of the site, the timer Activity and the Retro timers: English (the source), Russian and German.
+// Translations of the site and the timer Activity: English (the source), Russian and German.
 // A plain script (not Babel), loaded in the head before shared/ui.jsx; exposes window.I18N.
 //
 // The English text itself is the key: tr("Start") gives "Старт" in Russian, and any text without an
@@ -8,7 +8,7 @@
 //
 // Language: the one picked in Settings, or else the browser's first language that we have, or else
 // English. Kept in the browser's storage like the sound setting. Only a page whose <html> has the
-// data-translated attribute is translated.
+// data-translated attribute is translated (the Retro pages share ui.jsx but stay English).
 (function (root) {
   const LANGS = ["en", "ru", "de"];
   // shown in Settings in their own language, so anyone can find theirs
@@ -22,31 +22,6 @@
       "You completed {n} rounds": { one: "You completed {n} round", other: "You completed {n} rounds" },
     },
     ru: {
-      // Retro timers
-      "Meeting": "Встреча",
-      "Speaker": "Спикер",
-      "Commentator": "Комментатор",
-      "Retro timers": "Таймеры для ретро",
-      "Meeting timer": "Таймер встречи",
-      "Speaker timer": "Таймер спикера",
-      "Break timer": "Таймер перерыва",
-      "Speaker time": "Время спикера",
-      "{n} min": "{n} мин",
-      "Time's up": "Время вышло",
-      "over time · total {time}": "сверх времени · всего {time}",
-      "Reset timer": "Сбросить таймер",
-      "Stop": "Стоп",
-      "Reset current round": "Сбросить текущий раунд",
-      "Start break": "Начать перерыв",
-      "Skip to break": "Перейти к перерыву",
-      "Skip to meeting": "Перейти к встрече",
-      "Set the timer to {n} min?": "Поставить таймер на {n} мин?",
-      "This turn ends and goes into the log. The timer resets to {time} and waits for Start.": "Это выступление закончится и попадёт в журнал. Таймер сбросится на {time} и будет ждать старта.",
-      "Set {n} min": "Поставить {n} мин",
-      "Connecting… Until then, these timers are only on your screen.": "Подключение… Пока таймеры видны только вам.",
-      "These timers are only on your screen.": "Таймеры видны только вам.",
-      "Open display window to share": "Открыть окно для показа экрана",
-      "Close display window": "Закрыть окно для показа",
       // modes and the timer
       "Focus": "Фокус",
       "Break": "Перерыв",
@@ -180,31 +155,6 @@
         "Если вкладка в фоне или браузер свёрнут, звук может прозвучать с опозданием до минуты. Сам таймер при этом считает время правильно.",
     },
     de: {
-      // Retro timers
-      "Meeting": "Meeting",
-      "Speaker": "Speaker",
-      "Commentator": "Kommentar",
-      "Retro timers": "Retro-Timer",
-      "Meeting timer": "Meeting-Timer",
-      "Speaker timer": "Speaker-Timer",
-      "Break timer": "Pausen-Timer",
-      "Speaker time": "Redezeit",
-      "{n} min": "{n} Min.",
-      "Time's up": "Zeit ist um",
-      "over time · total {time}": "überzogen · gesamt {time}",
-      "Reset timer": "Timer zurücksetzen",
-      "Stop": "Stopp",
-      "Reset current round": "Aktuelle Runde zurücksetzen",
-      "Start break": "Pause starten",
-      "Skip to break": "Zur Pause springen",
-      "Skip to meeting": "Zum Meeting springen",
-      "Set the timer to {n} min?": "Timer auf {n} Min. stellen?",
-      "This turn ends and goes into the log. The timer resets to {time} and waits for Start.": "Dieser Beitrag endet und kommt ins Protokoll. Der Timer springt auf {time} und wartet auf den Start.",
-      "Set {n} min": "{n} Min. einstellen",
-      "Connecting… Until then, these timers are only on your screen.": "Verbinde… Bis dahin siehst nur du diese Timer.",
-      "These timers are only on your screen.": "Nur du siehst diese Timer.",
-      "Open display window to share": "Fenster zum Teilen öffnen",
-      "Close display window": "Fenster zum Teilen schließen",
       "Focus": "Fokus",
       "Break": "Pause",
       "Long break": "Lange Pause",

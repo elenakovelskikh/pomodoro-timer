@@ -16,7 +16,7 @@ const THEME_OPTIONS = [
   { value: "dark", label: "Dark" },
 ];
 
-// The gear in the page's top right corner (site, timer Activity, Retro timers). It opens a popup with this
+// The gear in the page's top right corner (site and timer Activity). It opens a popup with this
 // device's personal settings: language (default: the browser's) and theme (default: System, i.e. the
 // device's); the sound has its own button, SoundToggle. Both are kept in the browser's storage and, in the Activity,
 // never shared with the room. A choice is seen at once; Apply keeps it, and Cancel,
