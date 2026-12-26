@@ -14,6 +14,10 @@ const DESCRIPTIONS = {
   "text-mode-focus": ["Content", "Mode label in Focus"],
   "text-mode-break": ["Content", "Mode label in Break"],
   "text-mode-long-break": ["Content", "Mode label in Long break"],
+  "text-tile-focus": ["Minimised Activity", "Mode label in Focus"],
+  "text-tile-break": ["Minimised Activity", "Mode label in Break"],
+  "text-tile-long-break": ["Minimised Activity", "Mode label in Long break"],
+  "text-tile-caption": ["Minimised Activity", "Round number, status, alerts-off icon"],
   "text-button-primary": ["Clickable elements", "Primary button, Start and Resume"],
   "text-button-secondary": ["Clickable elements", "Secondary buttons"],
   "text-button-tertiary": ["Clickable elements", "Tertiary buttons and radio options"],
@@ -21,6 +25,9 @@ const DESCRIPTIONS = {
   "text-notice": ["Notices", "Sync notice and toast"],
   "bg-page": ["General", "Page, cards and tooltips"],
   "bg-overlay": ["General", "Behind popups"],
+  "bg-tile-focus": ["Minimised Activity", "Tile in Focus"],
+  "bg-tile-break": ["Minimised Activity", "Tile in Break"],
+  "bg-tile-long-break": ["Minimised Activity", "Tile in Long break"],
   "bg-button-primary": ["Buttons", "Primary button"],
   "bg-button-mode": ["Buttons", "Start and Resume"],
   "bg-button-secondary": ["Buttons", "Secondary buttons"],
@@ -34,6 +41,10 @@ const DESCRIPTIONS = {
   "stroke-ring-arc-focus": ["Progress arc", "Focus"],
   "stroke-ring-arc-break": ["Progress arc", "Break"],
   "stroke-ring-arc-long-break": ["Progress arc", "Long break"],
+  "stroke-tile-track": ["Minimised Activity", "Ring track"],
+  "stroke-tile-arc-focus": ["Minimised Activity", "Progress arc in Focus"],
+  "stroke-tile-arc-break": ["Minimised Activity", "Progress arc in Break"],
+  "stroke-tile-arc-long-break": ["Minimised Activity", "Progress arc in Long break"],
 };
 
 // THEME keys → class prefix and section. Tailwind's own keys that hold no tokens are skipped.

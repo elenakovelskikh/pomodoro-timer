@@ -31,15 +31,17 @@
     teal: { 200: "#90d6d4", 500: "#009c99", 600: "#008482", 700: "#006c6b", 900: "#002e2d" },
   };
   const P = PALETTE;
-  // a palette color made see-through: only for the veil behind popups, which has to show the page
+  // a palette color made see-through: for the veil behind popups, which has to show the page,
+  // and the ring track on the colored tile, which takes on the tile's color
   const see = (hex, opacity) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ")} / ${opacity})`;
 
-  // text: mode label, also in the minimised Activity, colors per theme (mode-* in THEMES below); accent: Start/Resume; accentHover: Start/Resume on hover;
+  // text: mode label, colors per theme (mode-* in THEMES below); accent: Start/Resume; accentHover: Start/Resume on hover;
   // arc: progress arc and its cap, per theme (ring-arc-* in THEMES); shadow: the colored button shadows; ringTip: the shadow at the moving end of the arc
+  // tileBg, tileText, tileArc: background, mode label and arc of the minimised Activity (tile-* in THEMES)
   const MODE_COLORS = {
-    focus: { text: "var(--text-mode-focus)", accent: P.violet[600], accentHover: P.violet[700], arc: "var(--stroke-ring-arc-focus)", shadow: P.violet[700], ringTip: P.violet[900] },
-    break: { text: "var(--text-mode-break)", accent: P.blue[600], accentHover: P.blue[700], arc: "var(--stroke-ring-arc-break)", shadow: P.blue[700], ringTip: P.blue[900] },
-    longBreak: { text: "var(--text-mode-long-break)", accent: P.teal[600], accentHover: P.teal[700], arc: "var(--stroke-ring-arc-long-break)", shadow: P.teal[700], ringTip: P.teal[900] },
+    focus: { text: "var(--text-mode-focus)", accent: P.violet[600], accentHover: P.violet[700], arc: "var(--stroke-ring-arc-focus)", tileBg: "var(--bg-tile-focus)", tileText: "var(--text-tile-focus)", tileArc: "var(--stroke-tile-arc-focus)", shadow: P.violet[700], ringTip: P.violet[900] },
+    break: { text: "var(--text-mode-break)", accent: P.blue[600], accentHover: P.blue[700], arc: "var(--stroke-ring-arc-break)", tileBg: "var(--bg-tile-break)", tileText: "var(--text-tile-break)", tileArc: "var(--stroke-tile-arc-break)", shadow: P.blue[700], ringTip: P.blue[900] },
+    longBreak: { text: "var(--text-mode-long-break)", accent: P.teal[600], accentHover: P.teal[700], arc: "var(--stroke-ring-arc-long-break)", tileBg: "var(--bg-tile-long-break)", tileText: "var(--text-tile-long-break)", tileArc: "var(--stroke-tile-arc-long-break)", shadow: P.teal[700], ringTip: P.teal[900] },
   };
 
   // Semantic colors, once per theme (same names in both). Tailwind gets them as CSS variables
@@ -62,6 +64,11 @@
         "mode-focus": P.violet[600],
         "mode-break": P.blue[600],
         "mode-long-break": P.teal[600],
+        // the minimised Activity (a small tile next to the participants): mode label and caption
+        "tile-focus": P.violet[600],
+        "tile-break": P.blue[600],
+        "tile-long-break": P.teal[600],
+        "tile-caption": P.neutral[500],
         // text and icons on the colored buttons: popup CTA and the mode-colored Start/Resume
         "button-primary": P.neutral[0],
         // secondary buttons: icons and text on the gray buttons (stepper, Reset, Skip, Pause, Cancel)
@@ -72,6 +79,10 @@
       },
       backgroundColor: {
         page: P.neutral[0],
+        // the minimised Activity
+        "tile-focus": P.neutral[0],
+        "tile-break": P.neutral[0],
+        "tile-long-break": P.neutral[0],
         overlay: see(P.neutral[0], 0.6),
         // primary buttons: the violet popup CTA
         "button-primary": P.violet[600],
@@ -95,6 +106,10 @@
         "ring-arc-focus": P.violet[200],
         "ring-arc-break": P.blue[200],
         "ring-arc-long-break": P.teal[200],
+        "tile-track": P.neutral[100],
+        "tile-arc-focus": P.violet[200],
+        "tile-arc-break": P.blue[200],
+        "tile-arc-long-break": P.teal[200],
       },
     },
     // Draft: the light theme turned over — near-black page, light text, gray steps reversed. The
@@ -110,6 +125,10 @@
         "mode-focus": P.violet[500],
         "mode-break": P.blue[500],
         "mode-long-break": P.teal[500],
+        "tile-focus": P.violet[200],
+        "tile-break": P.blue[200],
+        "tile-long-break": P.teal[200],
+        "tile-caption": P.neutral[300],
         "button-primary": P.neutral[0],
         "button-secondary": P.neutral[300],
         "button-secondary-hover": P.neutral[100],
@@ -117,6 +136,10 @@
       },
       backgroundColor: {
         page: P.neutral[900],
+        // Discord's own background is almost the page color, so on it the tile gets the mode's dark color
+        "tile-focus": P.violet[900],
+        "tile-break": P.blue[900],
+        "tile-long-break": P.teal[900],
         overlay: see(P.neutral[900], 0.6),
         "button-primary": P.violet[600],
         "button-primary-hover": P.violet[700],
@@ -132,6 +155,10 @@
         "ring-arc-focus": P.violet[700],
         "ring-arc-break": P.blue[700],
         "ring-arc-long-break": P.teal[700],
+        "tile-track": see(P.neutral[0], 0.12),
+        "tile-arc-focus": P.violet[500],
+        "tile-arc-break": P.blue[500],
+        "tile-arc-long-break": P.teal[500],
       },
     },
   };
