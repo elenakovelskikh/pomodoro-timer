@@ -15,17 +15,31 @@ for (const [hue, v] of Object.entries(PALETTE)) {
   if (typeof v === "string") byValue[v.toLowerCase()] = hue;
   else for (const [step, value] of Object.entries(v)) byValue[value.toLowerCase()] ??= `${hue}-${step}`;
 }
-export const primitiveName = (value) => byValue[String(value).toLowerCase()];
+// or "neutral-900 at 60%" for a see-through one, written as rgb(r g b / opacity)
+export const primitiveName = (value) => {
+  const m = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(value);
+  if (!m) return byValue[String(value).toLowerCase()];
+  const name = byValue["#" + m.slice(1, 4).map((n) => (+n).toString(16).padStart(2, "0")).join("")];
+  return name && `${name} at ${Math.round(m[4] * 100)}%`;
+};
 
 export const toPx = (rem) => (String(rem).endsWith("rem") ? `${parseFloat(rem) * 16}px` : rem);
 
-export const Swatch = ({ name, value, sub, note }) => (
+// themed: { light, dark } for a token with a value per theme — two half swatches, light on the left
+export const Swatch = ({ name, value, sub, note, themed }) => (
   <div className="flex items-center gap-3">
-    <div className="w-12 h-12 shrink-0 rounded-xl border border-subtle" style={{ background: value }} />
+    {themed ? (
+      <div className="w-12 h-12 shrink-0 rounded-xl border border-subtle overflow-hidden flex">
+        <div className="w-1/2 h-full" style={{ background: themed.light }} />
+        <div className="w-1/2 h-full" style={{ background: themed.dark }} />
+      </div>
+    ) : (
+      <div className="w-12 h-12 shrink-0 rounded-xl border border-subtle" style={{ background: value }} />
+    )}
     <div className="type-body min-w-0 break-words">
       <div className="type-control text-primary">{name}</div>
-      <div className="font-mono text-secondary">{sub ?? value}</div>
-      {note && <div className="type-caption text-muted">{note}</div>}
+      <div className="font-mono text-secondary whitespace-pre-line">{sub ?? value}</div>
+      {note && <div className="type-caption text-secondary">{note}</div>}
     </div>
   </div>
 );

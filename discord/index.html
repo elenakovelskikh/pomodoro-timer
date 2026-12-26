@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-themed data-translated>
 <head>
 <meta charset="UTF-8" />
 <title>Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</title>
@@ -17,6 +17,8 @@
 <script src="vendor/tailwindcss-3.4.17.js"></script>
 <!-- the same design tokens as the website (../design-tokens.js) -->
 <script src="design-tokens.js"></script>
+<!-- translations (Russian, German) and the language setting -->
+<script src="shared/i18n.js"></script>
 <script>
   // Without this, tapping a button on a touch device leaves its hover: styles (e.g. the
   // darker background on the round control buttons) stuck on until something else is tapped,
@@ -79,7 +81,7 @@ async function loadScript(src, attempts = 3) {
 async function findRoom() {
   const params = new URLSearchParams(location.search);
   if (!params.has("frame_id")) return params.get("room");
-  countUsage = true; // only real launches inside Discord are counted, not ?room= test tabs
+  countUsage = statsOn = true; // only real launches inside Discord are counted, not ?room= test tabs
 
   // Discord's proxy blocks direct requests to Firebase, so route its WebSocket through the URL
   // Mapping /rtdb → <database host> set in the Developer Portal. Firebase also hands clients a
@@ -128,22 +130,46 @@ async function findRoom() {
 
 let db = null;
 
-// Usage counts: per day (Berlin time, the same for every participant), how many times the Activity was opened and how many of those
-// opened a room nobody was in yet, i.e. started a new session. Just two numbers under
-// stats/<YYYY-MM-DD>, with no room ID and nothing about who opened it; see privacy.html.
-// Counted once per page load. A refused or failed write (e.g. the database rules don't allow
-// stats/ yet) is only logged and doesn't affect the timer.
-let countUsage = false;
+// Usage counts: per day (Berlin time, the same for every participant), just numbers under
+// stats/<YYYY-MM-DD>, with no room ID and nothing about who opened it; see privacy.html:
+// - opens: times the Activity was opened (once per page load)
+// - sessions: opens that found a room nobody was in yet, i.e. started a new session
+// - rounds: focus rounds completed, counted once per room by whoever's write ended them
+//   (rounds ÷ sessions = average rounds per session)
+// - opensWithRound: opens during which at least one focus round ended (once per page load)
+//   (1 − opensWithRound ÷ opens = share of opens closed before a round was finished)
+// - sessionsWithRound: sessions whose first focus round ended (the round count went from 0 to 1+),
+//   counted once by the write that ended it (1 − sessionsWithRound ÷ sessions = share of sessions
+//   without a finished round). "Set up new session" starts the count from 0 again in the same
+//   room, so its first round counts too, while sessions only counts new rooms.
+// A refused or failed write (e.g. the database rules don't allow a field yet) is only logged and
+// doesn't affect the timer.
+let countUsage = false; // opens/sessions still to be counted for this page load
+let statsOn = false; // inside Discord: count at all
+// Devices' clocks disagree, and some are simply wrong; Firebase reports how far this one is from the
+// server's (see connect). The countdown and the stats day both use the server's time, so a device
+// whose clock runs ahead doesn't count its opens under tomorrow.
+let clockOffsetMs = 0;
+const statsDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + clockOffsetMs)); // YYYY-MM-DD
+function countStats(fields) {
+  if (!statsOn) return;
+  const inc = firebase.database.ServerValue.increment;
+  db.ref(`stats/${statsDay()}`)
+    .update(Object.fromEntries(Object.entries(fields).map(([k, n]) => [k, inc(n)])))
+    .catch((err) => console.warn("Usage count not recorded:", err));
+}
 function recordUsage(stateRef) {
   if (!countUsage) return;
   countUsage = false;
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); // YYYY-MM-DD
-  const one = firebase.database.ServerValue.increment(1);
   stateRef
     .once("value")
-    .then((snap) => db.ref(`stats/${day}`).update(snap.exists() ? { opens: one } : { opens: one, sessions: one }))
+    .then((snap) => countStats(snap.exists() ? { opens: 1 } : { opens: 1, sessions: 1 }))
     .catch((err) => console.warn("Usage count not recorded:", err));
 }
+// completedCycles of a stored room value ({ rev, json }), 0 for none
+const cyclesOf = (value) => {
+  try { return (value && JSON.parse(value.json).completedCycles) || 0; } catch (err) { return 0; }
+};
 
 // Loads Firebase and opens the room. Kept while it works; after a failure the next call starts over
 // (only the scripts that didn't load are fetched again).
@@ -157,14 +183,27 @@ function connect(roomId) {
       db = firebase.database();
       db.INTERNAL.forceWebSockets(); // the long-polling fallback can't get through Discord's proxy
     }
+    // this device's distance from the server's clock (clockOffsetMs above); it comes with the
+    // connection, so it's normally known before the first count is written
+    db.ref(".info/serverTimeOffset").on("value", (snap) => { clockOffsetMs = snap.val() || 0; });
     const roomRef = db.ref(`rooms/${roomId.replace(/[.#$\[\]\/]/g, "_")}`);
     const stateRef = roomRef.child("state");
     recordUsage(stateRef);
+    // opensWithRound: the first time this participant sees the room's round count go up
+    let lastCycles = null;
+    const watchRounds = (snap) => {
+      // the state disappears for a moment whenever someone leaves, and is then put back: not a new
+      // round, so the last known count stays
+      if (!snap.exists() && lastCycles !== null) return;
+      const cycles = cyclesOf(snap.val());
+      if (lastCycles !== null && cycles > lastCycles) {
+        stateRef.off("value", watchRounds);
+        countStats({ opensWithRound: 1 });
+      }
+      lastCycles = cycles;
+    };
+    stateRef.on("value", watchRounds);
 
-    // Devices' clocks disagree; Firebase reports how far this one is from the server's, so every
-    // participant can compute the countdown against the same clock.
-    let clockOffsetMs = 0;
-    db.ref(".info/serverTimeOffset").on("value", (snap) => { clockOffsetMs = snap.val() || 0; });
 
     // Delete the room's state once everyone has left, so finished sessions don't pile up in the
     // database. There's no server to notice an empty room, so every participant asks the database
@@ -198,8 +237,20 @@ function connect(roomId) {
       // and subscribe() delivers the state that got there first.
       publish(baseRev, next) {
         const value = { rev: next.rev, json: JSON.stringify(next) };
+        let before = null; // the room's round count before this write; null: the room was empty
         stateRef
-          .transaction((cur) => ((cur ? cur.rev : 0) === baseRev ? value : undefined))
+          .transaction((cur) => {
+            before = cur ? cyclesOf(cur) : null;
+            return (cur ? cur.rev : 0) === baseRev ? value : undefined;
+          })
+          .then(({ committed }) => {
+            // rounds: counted by the one write that ended them, so a room counts each round once.
+            // A write into an empty room only puts back a timer that was already going (someone
+            // just left, see below in the component), so its rounds aren't counted again.
+            if (!committed || before === null) return;
+            const added = (next.completedCycles || 0) - before;
+            if (added > 0) countStats(before === 0 ? { rounds: added, sessionsWithRound: 1 } : { rounds: added });
+          })
           .catch((err) => console.error("Sync write failed:", err));
       },
     };
@@ -258,7 +309,7 @@ window.timerSync = {
 <noscript>
 <main style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;text-align:center;color:#444">
 <h1>Automatic Pomodoro Timer for Study &amp; Coworking</h1>
-<p>Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Set a round limit, or let it run without one, and choose whether every 4th round gets a longer break. Free, no sign-up.</p>
+<p>Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Set a round limit, or let it run without one, and choose whether every fourth round gets a longer break. Free, no sign-up.</p>
 <p>Please enable JavaScript to use the timer.</p>
 </main>
 </noscript>
@@ -496,6 +547,7 @@ function reduce(s, action, now) {
 }
 
 function PomodoroTimer() {
+  useLang(); // re-render everything in the new language when it's switched in Settings
   const [state, setState] = useState(INITIAL_STATE);
   const stateRef = useRef(INITIAL_STATE);
   const syncRef = useRef(null);
@@ -725,9 +777,9 @@ function PomodoroTimer() {
 
   useEffect(() => {
     document.title = isRunning
-      ? `${formatTime(secondsLeft)} — ${MODES[mode].label}`
+      ? `${formatTime(secondsLeft)} — ${tr(MODES[mode].label)}`
       : "Violet Tomato – Automatic Pomodoro Timer for Study & Coworking";
-  }, [secondsLeft, mode, isRunning]);
+  }, [secondsLeft, mode, isRunning, tr(MODES[mode].label)]);
 
   // Lock background scroll while a popup covers the screen — otherwise the page behind it can
   // still be scrolled (e.g. by touch drag), even though it's inert and visually dimmed.
@@ -755,13 +807,13 @@ function PomodoroTimer() {
     if (sessionComplete) moveFocus(completionHeadingRef.current);
   }, [sessionComplete]);
 
-  const completeText = mode === "work" ? "Focus round complete" : mode === "break" ? "Break complete" : "Long break complete";
+  const completeText = tr(mode === "work" ? "Focus round complete" : mode === "break" ? "Break complete" : "Long break complete");
   // A finished session always has at least one round: the first focus round counts once it ends,
   // by the timer, Skip or End session.
   const roundsText =
     completedCycles === 1
-      ? "You completed 1 round"
-      : `You completed ${endedEarly ? "" : "all "}${completedCycles} rounds`;
+      ? tr("You completed 1 round")
+      : tr(endedEarly ? "You completed {n} rounds" : "You completed all {n} rounds", { n: completedCycles });
 
   // Read out by screen readers whenever it changes: round starts, round ends, session end —
   // for everyone in the room, whoever caused it. It doesn't include the time, so it stays quiet
@@ -770,12 +822,12 @@ function PomodoroTimer() {
     syncStatus === "loading" || !setupComplete
       ? ""
       : sessionComplete
-      ? `${completionHeading} ${roundsText}`
+      ? `${tr(completionHeading)} ${roundsText}`
       : isTransitioning
       ? completeText
       : mode === "work"
-      ? `Focus, round ${completedCycles + 1}`
-      : MODES[mode].label;
+      ? tr("Focus, round {n}", { n: completedCycles + 1 })
+      : tr(MODES[mode].label);
   // The live region gets the text a moment later: the same click or Enter also moves focus (e.g.
   // Start → Pause), and VoiceOver drops a live update that lands together with a focus change.
   const [announcement, setAnnouncement] = useState("");
@@ -799,11 +851,11 @@ function PomodoroTimer() {
   };
   const syncNoticeText =
     syncStatus === "connecting"
-      ? "Connecting… Until then, this timer is only on your screen."
+      ? tr("Connecting… Until then, this timer is only on your screen.")
       : syncStatus === "failed"
-      ? `Not synced. ${SYNC_PROBLEMS[syncProblem] ?? ""} This timer is only on your screen.`
+      ? [tr("Not synced."), SYNC_PROBLEMS[syncProblem] ? tr(SYNC_PROBLEMS[syncProblem]) : "", tr("This timer is only on your screen.")].filter(Boolean).join(" ")
       : syncStatus === "synced" && !connected
-      ? "Reconnecting…"
+      ? tr("Reconnecting…")
       : null;
   // Always rendered (second child of every screen's root), so screen readers announce changes.
   // On phones Discord draws the Activity under the status bar and the home indicator: move the
@@ -823,7 +875,7 @@ function PomodoroTimer() {
           {syncStatus === "failed" && (
             <>
               {" "}
-              <button onClick={retrySync} className="underline font-medium">Try again</button>
+              <button onClick={retrySync} className="underline font-medium">{tr("Try again")}</button>
             </>
           )}
         </div>
@@ -835,7 +887,7 @@ function PomodoroTimer() {
   const shadowColor = MODES[mode].shadow;
   const arcColor = MODES[mode].arc;
   // the current mode's colors for text-mode and bg-button-mode
-  const modeVars = { "--mode-accent": accent, "--mode-accent-hover": MODES[mode].accentHover };
+  const modeVars = { "--mode-text": MODES[mode].text, "--mode-accent": accent, "--mode-accent-hover": MODES[mode].accentHover };
   const radius = 120;
   const circumference = 2 * Math.PI * radius;
   // The colored arc is the time remaining: it starts full at 12 o'clock and its moving end
@@ -851,7 +903,7 @@ function PomodoroTimer() {
     y: 140 + radius * Math.sin((shadowDeg * Math.PI) / 180),
   };
 
-  const centerLabel = mode === "work" ? `Round ${completedCycles + 1}` : "";
+  const centerLabel = mode === "work" ? tr("Round {n}", { n: completedCycles + 1 }) : "";
 
   // Discord shows the Activity as a small tile (about 150px square on a phone) when it's minimised
   // next to the participants' video. The full layout doesn't fit there and would just be cropped,
@@ -869,13 +921,13 @@ function PomodoroTimer() {
       ? [mode === "work" ? "💪" : mode === "break" ? "🙌" : "🔋"]
       : [].concat(MODES[mode].emoji);
     const caption = sessionComplete
-      ? `${completedCycles} completed`
+      ? tr("{n} completed", { n: completedCycles })
       : isTransitioning
       ? completeText
       : !setupComplete
-      ? "Not started"
+      ? tr("Not started")
       : !isRunning
-      ? "Paused"
+      ? tr("Paused")
       : centerLabel;
     // Sizes are scaled inline (the text styles' fixed sizes would not fit); colors are tokens.
     return (
@@ -886,7 +938,7 @@ function PomodoroTimer() {
         {muted && (
           <span
             role="img"
-            aria-label="Alerts off"
+            aria-label={tr("Sound alerts off")}
             className="absolute text-secondary"
             style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
           >
@@ -894,7 +946,7 @@ function PomodoroTimer() {
           </span>
         )}
         <div className="font-bold tracking-wide uppercase text-mode" style={{ fontSize: px(20), lineHeight: 1 }}>
-          {sessionComplete ? "Done" : MODES[mode].label}
+          {sessionComplete ? tr("Done") : tr(MODES[mode].label)}
         </div>
         <div
           className={`relative ${isTransitioning ? "animate-pulse" : ""}`}
@@ -922,10 +974,10 @@ function PomodoroTimer() {
                 {formatTime(secondsLeft)}
               </div>
             )}
-            {/* the caption is the one thing not scaled all the way down: 14px would become unreadable */}
+            {/* the caption scales with everything else, so "Round N" keeps its proportions on the smallest tile */}
             <div
               className="flex items-center justify-center text-secondary"
-              style={{ fontSize: Math.max(8, px(14)), lineHeight: 1, height: px(30), marginTop: px(12) }}
+              style={{ fontSize: px(14), lineHeight: 1, height: px(30), marginTop: px(12) }}
             >
               {caption}
             </div>
@@ -946,27 +998,26 @@ function PomodoroTimer() {
   // wrap-reverse puts it above the secondary, both full width. The 1 : 999 grow ratio keeps the
   // secondary hugging in the one-row case.
   const buttonRow = (secondary, primary) => (
-    <div className="w-full flex flex-wrap-reverse gap-2">
+    <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
       <div className="grow">{secondary}</div>
       <div className="grow-[999]">{primary}</div>
     </div>
   );
 
   // Buttons of a "Are you sure…?" popup. Not going ahead is the safe choice, so Cancel is the
-  // primary button and comes first. While both fit on one line (a row at least `fitsFrom` wide)
-  // each is as wide as its text, Cancel on the left edge and the other on the right; narrower,
-  // they stack at full width with Cancel on top. The basis is huge and positive below the
-  // threshold (one button per line, capped at full width) and negative, so ignored, above it.
-  // The two thresholds are written out in full so Tailwind finds the classes.
-  const CONFIRM_BASIS = { "18.5rem": "basis-[calc((18.5rem_-_100%)*999)]", "20.75rem": "basis-[calc((20.75rem_-_100%)*999)]" };
-  const confirmButtons = ({ onCancel, confirmLabel, onConfirm, fitsFrom }) => (
-    <div className="w-full flex flex-wrap justify-between gap-2">
-      <button onClick={onCancel} className={`${primaryButton.replace("w-full ", "")} max-w-full ${CONFIRM_BASIS[fitsFrom]}`} style={primaryShadow}>
-        Cancel
-      </button>
-      <button onClick={onConfirm} className={`${secondaryButton.replace("w-full ", "")} max-w-full ${CONFIRM_BASIS[fitsFrom]}`}>
-        {confirmLabel}
-      </button>
+  // primary button and comes first; stacked, it is on top.
+  const confirmButtons = ({ onCancel, confirmLabel, onConfirm }) => (
+    <div className="w-full mt-4 flex flex-wrap gap-2">
+      <div className="grow-[999]">
+        <button onClick={onCancel} className={primaryButton} style={primaryShadow}>
+          {tr("Cancel")}
+        </button>
+      </div>
+      <div className="grow">
+        <button onClick={onConfirm} className={secondaryButton}>
+          {confirmLabel}
+        </button>
+      </div>
     </div>
   );
 
@@ -986,7 +1037,7 @@ function PomodoroTimer() {
         <div inert={addRoundsModalOpen || newSessionModalOpen ? "" : undefined} className="w-full max-w-xs bg-page rounded-2xl border border-subtle p-6 flex flex-col items-center text-center">
           <div className="type-emoji leading-normal" aria-hidden="true">🎉</div>
           <div className="w-full flex flex-col items-center mt-5">
-            <h2 ref={completionHeadingRef} tabIndex={-1} className="type-heading text-primary focus:outline-none">{completionHeading}</h2>
+            <h2 ref={completionHeadingRef} tabIndex={-1} className="type-heading text-primary focus:outline-none">{tr(completionHeading)}</h2>
             <button
               onClick={() => setSummaryLogOpen((o) => !o)}
               disabled={history.length === 0}
@@ -1009,32 +1060,31 @@ function PomodoroTimer() {
             )}
           </div>
           <button onClick={openAddRounds} className={`${tertiaryButton} w-full mt-1`}>
-            Add more rounds
+            {tr("Add more rounds")}
           </button>
           <button onClick={() => setNewSessionModalOpen(true)} className={`${tertiaryButton} w-full`}>
-            Set up new session
+            {tr("Set up new session")}
           </button>
         </div>
 
         {newSessionModalOpen && (
           <Dialog
-            title="Set up new session"
-            description="Are you sure you want to set up a new session? The session log will be deleted, and this can't be undone."
+            title={tr("Set up new session")}
+            description={tr("Are you sure you want to set up a new session? The session log will be deleted, and this can't be undone.")}
             onClose={() => setNewSessionModalOpen(false)}
           >
             {confirmButtons({
               onCancel: () => setNewSessionModalOpen(false),
-              confirmLabel: "Yes, set up new session",
+              confirmLabel: tr("Yes, set up new session"),
               onConfirm: newSession,
-              fitsFrom: "20.75rem",
             })}
           </Dialog>
         )}
 
         {addRoundsModalOpen && (
           <Dialog
-            title="Add more rounds"
-            enterHint="Press Enter to add the rounds, or Escape to cancel."
+            title={tr("Add more rounds")}
+            enterHint={tr("Press Enter to add the rounds, or Escape to cancel.")}
             onSubmit={confirmAddRounds}
             onClose={() => setAddRoundsModalOpen(false)}
           >
@@ -1053,20 +1103,21 @@ function PomodoroTimer() {
             />
             {buttonRow(
               <button onClick={() => setAddRoundsModalOpen(false)} className={secondaryButton}>
-                Cancel
+                {tr("Cancel")}
               </button>,
               <button onClick={confirmAddRounds} className={primaryButton} style={primaryShadow}>
                 {addRoundsAmount === null
-                  ? "Continue without a limit"
+                  ? tr("Continue without a limit")
                   : addRoundsAmount === 1
-                  ? "Add 1 round"
-                  : `Add ${addRoundsAmount} rounds`}
+                  ? tr("Add 1 round")
+                  : tr("Add {n} rounds", { n: addRoundsAmount })}
               </button>
             )}
           </Dialog>
         )}
         </main>
         <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} activity />
+        <Settings inert={addRoundsModalOpen || newSessionModalOpen} />
         <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" />
       </div>
@@ -1081,14 +1132,10 @@ function PomodoroTimer() {
       <div className="min-h-[100svh] w-full flex items-start justify-center p-6" style={safeArea("4rem")}>
       {!setupComplete && (
         <Dialog
-          title="Automatic Pomodoro Focus Timer"
-          description={
-            <>
-              Start once: 25&#8209;minute focus rounds and 5&#8209;minute breaks switch automatically, each
-              one is logged and ends with a sound alert. Every 4th round gets an optional longer break.
-            </>
-          }
-          enterHint="Press Enter to start with these settings."
+          title={tr("Automatic Pomodoro Focus Timer")}
+          // non-breaking hyphens keep "25-minute" and "5-minute" on one line
+          description={tr("Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Every fourth round gets an optional longer break.").replace(/(\d+)-/g, "$1\u2011")}
+          enterHint={tr("Press Enter to start with these settings.")}
           onSubmit={startSession}
         >
           <RoundsStepper label="Number of rounds" value={roundsLimit} onChange={setRoundsLimit} />
@@ -1098,23 +1145,22 @@ function PomodoroTimer() {
             value={longBreakMinutes}
             onChange={setLongBreakMinutes}
           />
-          <button onClick={startSession} className={primaryButton} style={primaryShadow}>
-            Start
+          <button onClick={startSession} className={`mt-4 ${primaryButton}`} style={primaryShadow}>
+            {tr("Start")}
           </button>
         </Dialog>
       )}
 
       {setupComplete && endSessionModalOpen && (
         <Dialog
-          title="End session"
-          description="Are you sure you want to end the session? This will stop the timer for everyone and can't be undone."
+          title={tr("End session")}
+          description={tr("Are you sure you want to end the session? This will stop the timer for everyone and can't be undone.")}
           onClose={() => setEndSessionModalOpen(false)}
         >
           {confirmButtons({
             onCancel: () => setEndSessionModalOpen(false),
-            confirmLabel: "Yes, end session",
+            confirmLabel: tr("Yes, end session"),
             onConfirm: endSession,
-            fitsFrom: "18.5rem",
           })}
         </Dialog>
       )}
@@ -1122,16 +1168,16 @@ function PomodoroTimer() {
       <main inert={!setupComplete || endSessionModalOpen ? "" : undefined} className="w-full max-w-sm flex flex-col items-center">
         <h1 className="sr-only">Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</h1>
         <h2 className="type-mode-label uppercase text-mode">
-          {MODES[mode].label}
+          {tr(MODES[mode].label)}
         </h2>
 
         <div className={`relative w-72 h-72 mt-6 ${isTransitioning ? "animate-pulse" : ""}`}>
           <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
             <defs>
               <radialGradient id="ring-tip-shadow">
-                <stop offset="0%" stopColor={shadowColor} stopOpacity="0.25" />
-                <stop offset="45%" stopColor={shadowColor} stopOpacity="0.07" />
-                <stop offset="100%" stopColor={shadowColor} stopOpacity="0" />
+                <stop offset="0%" stopColor={MODES[mode].ringTip} stopOpacity="0.4" />
+                <stop offset="45%" stopColor={MODES[mode].ringTip} stopOpacity="0.11" />
+                <stop offset="100%" stopColor={MODES[mode].ringTip} stopOpacity="0" />
               </radialGradient>
               {/* keeps the shadow inside the ring's band */}
               <clipPath id="ring-band">
@@ -1194,7 +1240,7 @@ function PomodoroTimer() {
         {/* aria-disabled instead of disabled during the transition, so a button keeps keyboard
             focus while it's briefly unavailable (the reducer ignores the press anyway) */}
         <div className="flex items-center gap-5 mt-6">
-          <Tooltip text={`Reset ${mode === "work" ? "round" : "break"}`}>
+          <Tooltip text={tr(mode === "work" ? "Reset round" : "Reset break")}>
           <button
             onClick={() => {
               if (isTransitioning) return;
@@ -1203,7 +1249,7 @@ function PomodoroTimer() {
             }}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label={`Reset ${mode === "work" ? "round" : "break"}`}
+            aria-label={tr(mode === "work" ? "Reset round" : "Reset break")}
           >
             <span key={resetSpins} className={`flex ${resetSpins ? "reset-spin" : ""}`}>
               <RotateCcwIcon size={20} />
@@ -1220,12 +1266,12 @@ function PomodoroTimer() {
               : "Resume";
             const looksActive = buttonLabel === "Pause";
             return (
-              <Tooltip text={buttonLabel}>
+              <Tooltip text={tr(buttonLabel)}>
               <button
                 ref={playPauseRef}
                 onClick={() => !isTransitioning && handleToggle()}
                 aria-disabled={isTransitioning || undefined}
-                aria-label={buttonLabel}
+                aria-label={tr(buttonLabel)}
                 className={`flex items-center justify-center h-14 w-14 rounded-full aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${
                   looksActive ? "bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover" : "bg-button-mode hover:bg-button-mode-hover text-button-primary"
                 }`}
@@ -1236,12 +1282,12 @@ function PomodoroTimer() {
               </Tooltip>
             );
           })()}
-          <Tooltip text={`Skip ${mode === "work" ? "round" : "break"}`}>
+          <Tooltip text={tr(mode === "work" ? "Skip round" : "Skip break")}>
           <button
             onClick={() => !isTransitioning && handleSkip()}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label={`Skip ${mode === "work" ? "round" : "break"}`}
+            aria-label={tr(mode === "work" ? "Skip round" : "Skip break")}
           >
             <SkipForwardIcon size={20} />
           </button>
@@ -1256,7 +1302,7 @@ function PomodoroTimer() {
             aria-disabled={isTransitioning || undefined}
             className={tertiaryButton}
           >
-            {mode === "longBreak" ? "Switch to 5 min break" : mode === "break" ? "Switch to long break" : "Start long break"}
+            {tr(mode === "longBreak" ? "Switch to short break" : mode === "break" ? "Switch to long break" : "Start long break")}
           </button>
           {mode === "longBreak" && (
             <button
@@ -1264,7 +1310,7 @@ function PomodoroTimer() {
               aria-disabled={isTransitioning || undefined}
               className={tertiaryButton}
             >
-              Add another 5 min
+              {tr("Add another 5 min")}
             </button>
           )}
           <button
@@ -1272,7 +1318,7 @@ function PomodoroTimer() {
             aria-disabled={isTransitioning || undefined}
             className={tertiaryButton}
           >
-            End session
+            {tr("End session")}
           </button>
         </div>
 
@@ -1287,7 +1333,7 @@ function PomodoroTimer() {
           >
             <span className="flex items-baseline gap-1.5">
               <span className="type-heading text-primary">{completedCycles}</span>
-              <span className="type-body text-primary">completed</span>
+              <span className="type-body text-primary">{tr("completed", { n: completedCycles })}</span>
               {completedCycles > 0 && (
                 <span className="self-end py-px">
                   {logOpen ? (
@@ -1306,6 +1352,7 @@ function PomodoroTimer() {
       </main>
       </div>
       <SoundToggle inert={!setupComplete || endSessionModalOpen} activity />
+      <Settings inert={!setupComplete || endSessionModalOpen} />
       <About inert={!setupComplete || endSessionModalOpen} activity />
       <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" />
     </div>

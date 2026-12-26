@@ -8,6 +8,20 @@
 
 const { useState, useEffect, useRef, useCallback, useId } = React;
 
+// Translation (see shared/i18n.js): tr("Start") is the text in the page's language. A page that
+// doesn't load i18n.js (the Retro pages) stays English. useLang() re-renders a component (the
+// page's root is enough) when the language is switched in Settings.
+const tr = window.I18N ? window.I18N.tr : (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text);
+function useLang() {
+  const [lang, setLang] = useState(() => window.I18N?.lang() ?? "en");
+  useEffect(() => {
+    const update = () => setLang(window.I18N?.lang() ?? "en");
+    window.addEventListener("langchange", update);
+    return () => window.removeEventListener("langchange", update);
+  }, []);
+  return lang;
+}
+
 const BREAK_MIN = 5;
 const LONG_BREAK_MIN = 30;
 const CYCLES_BEFORE_LONG_BREAK = 4;
@@ -159,6 +173,8 @@ const ChevronDownIcon = (props) => <Icon {...props}><path d="m6 9 6 6 6-6" /></I
 const ChevronUpIcon = (props) => <Icon {...props}><path d="m18 15-6-6-6 6" /></Icon>;
 const MinusIcon = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const PlusIcon = (props) => <Icon {...props}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
+// Lucide "settings" (a gear)
+const SettingsIcon = (props) => <Icon {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></Icon>;
 const SPEAKER = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z";
 const VolumeIcon = (props) => <Icon {...props}><path d={SPEAKER} /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></Icon>;
 // Lucide "volume-off": the speaker struck through — a slash reads as "off", like mic-off or bell-off
@@ -180,8 +196,8 @@ function RadioGroup({ label, options, value, onChange }) {
 
   return (
     <div className="w-full flex flex-col items-start gap-2">
-      <div className="type-control text-label">{label}</div>
-      <div role="radiogroup" aria-label={label} onKeyDown={handleKeyDown} className="flex flex-wrap gap-2">
+      <div className="type-control text-label">{tr(label)}</div>
+      <div role="radiogroup" aria-label={tr(label)} onKeyDown={handleKeyDown} className="flex flex-wrap gap-2">
         {options.map((opt) => {
           const selected = value === opt.value;
           return (
@@ -198,7 +214,7 @@ function RadioGroup({ label, options, value, onChange }) {
                   : "ring-1 ring-inset ring-radio hover:ring-radio-hover text-button-tertiary hover:text-button-tertiary-hover"
               }`}
             >
-              {opt.label}
+              {tr(opt.label)}
             </button>
           );
         })}
@@ -209,16 +225,17 @@ function RadioGroup({ label, options, value, onChange }) {
 
 function HistoryLog({ history }) {
   return (
-    <div className="flex flex-col items-start gap-0.5 mt-4 text-left">
+    // a grid, so the times stay in one column when a label is longer in another language
+    <div className="grid grid-cols-[auto_auto] gap-y-0.5 mt-4 text-left type-caption text-secondary">
       {history.map((entry, i) => {
-        const label = entry.type === "focus" ? "focus" : entry.type === "break" ? "break" : "long break";
+        const label = entry.type === "focus" ? "Focus" : entry.type === "break" ? "Break" : "Long break";
         return (
-          <div key={i} className="flex type-caption text-secondary">
-            <span className="inline-block w-20">{label}</span>
+          <React.Fragment key={i}>
+            <span className="min-w-20 pr-2">{tr(label)}</span>
             <span className="font-mono">
               {formatClock(new Date(entry.start))} – {formatClock(new Date(entry.end))}
             </span>
-          </div>
+          </React.Fragment>
         );
       })}
     </div>
@@ -231,85 +248,66 @@ function HistoryLog({ history }) {
 function About({ inert, activity = false }) {
   const h = "type-heading text-primary";
   const p = "type-body text-primary";
+  // [question, answer]: the English texts are the keys of their translations in i18n.js
+  const faq = [
+    ["What is the Pomodoro Technique?", "A way of working in short focused intervals, traditionally 25 minutes, separated by short breaks, with a longer break after every four rounds."],
+    ["Why do I need breaks?", "Attention fades during long stretches of work. A short break every 25 minutes lets you rest before you're drained, so you can keep focusing for longer over the day. The timer starts the break for you, so you don't have to remember."],
+    ["Can it help with ADHD?", "Many people with ADHD or AuDHD find that outside structure helps them focus and burn out less: short, clear rounds, switches that happen on their own, and a sound when it's time to change."],
+    ["I'm in hyperfocus. Why should I stop?", "Hyperfocus can be productive, but it's also easy to lose track of time, skip food and water, and crash afterwards. Tension can also make your back and neck ache. To avoid that, we recommend changing position during the break, even briefly: get up if you've been sitting, or sit or lie down if you've been standing or walking. Check whether you need the bathroom, drink a glass of water or have a snack. It's also a good moment to look back at what you got done in these 25 minutes and ask yourself whether you want to keep doing the same thing in the next round. Five minutes is short, so you won't forget what you were working on and can easily pick up where you left off."],
+    ["Can I use it with other people?", activity
+      ? "Yes, that's what the Activity is for. Everyone in the voice channel sees the same timer and can start, pause or skip it, so you can study or cowork together, or simply keep each other company while you work."
+      : "Yes. Share your screen or just this tab in a video call, and everyone sees the same timer: good for studying or coworking together, or for working alongside someone who keeps you company. If your group meets on Discord, Violet Tomato is also a Discord Activity, where everyone in the voice channel shares one timer and can control it."],
+    ["Is it free? Do I need an account?", activity
+      ? "It's free and works without an account. The session is kept only while someone is in the Activity and is deleted when the last person leaves."
+      : "It's free and works without an account. The log covers only the current session and is cleared when you reload or close the page. The browser only remembers your settings: sound, language and theme."],
+    ["Why is the sound sometimes late?", activity
+      ? "If Discord is minimised or in the background, the sound can come up to a minute late. The timer itself keeps the right time."
+      : "If this tab is in the background or the browser is minimised, the sound can come up to a minute late. The timer itself keeps the right time."],
+  ];
   return (
     <section inert={inert ? "" : undefined} aria-labelledby="about-heading" className="w-full max-w-xl mx-auto px-6 pt-16 pb-12 flex flex-col gap-10 text-left">
       <div className="flex flex-col gap-3">
-        <h2 id="about-heading" className={h}>An automatic Pomodoro timer for study and coworking</h2>
+        <h2 id="about-heading" className={h}>{tr("An automatic Pomodoro timer for study and coworking")}</h2>
         <p className={p}>
-          Violet Tomato runs your focus rounds and breaks back to back, so you only press Start once. Each
-          round ends with a short sound, and every round and break goes into a session log with its start
-          and end time.
+          {tr("Violet Tomato runs your focus rounds and breaks back to back, so you only press Start once. Each round ends with a short sound, and every round and break goes into a session log with its start and end time.")}
         </p>
       </div>
       <div className="flex flex-col gap-3">
-        <h2 className={h}>How it works</h2>
+        <h2 className={h}>{tr("How it works")}</h2>
         <ul className={`${p} list-disc pl-5 flex flex-col gap-1`}>
-          <li>Focus for 25 minutes, then take a 5-minute break. The next round starts by itself.</li>
-          <li>Every 4th round can end with a longer break of 15 or 30 minutes, or with none.</li>
-          <li>Choose 1 to 16 rounds or no limit, and add more rounds when the session ends.</li>
-          <li>Pause, reset or skip a round at any time, or start a long break early.</li>
-          {activity && <li>Everyone in the Activity sees the same timer, and anyone can control it.</li>}
-          <li>The timer keeps time in a background tab and plays its sound on time.</li>
+          <li>{tr("Focus for 25 minutes, then take a 5-minute break. The next round starts by itself.")}</li>
+          <li>{tr("Every fourth round can end with a longer break of 15 or 30 minutes, or with none.")}</li>
+          <li>{tr("Choose 1 to 16 rounds or no limit, and add more rounds when the session ends.")}</li>
+          <li>{tr("Pause, reset or skip a round at any time, or start a long break early.")}</li>
+          {activity && <li>{tr("Everyone in the Activity sees the same timer, and anyone can control it.")}</li>}
+          <li>{tr("The timer keeps time in a background tab.")}</li>
         </ul>
       </div>
       <div className="flex flex-col gap-3">
-        <h2 className={h}>FAQ</h2>
+        <h2 className={h}>{tr("FAQ")}</h2>
         {/* native disclosure widgets: keyboard and screen reader support come with them, and search
             engines read the collapsed answers too */}
         <div className="flex flex-col">
-          <details className="group border-b border-subtle">
-            <summary className="flex items-center justify-between gap-3 min-h-11 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden type-button text-primary">
-              {"What is the Pomodoro Technique?"}
-              <ChevronDownIcon size={16} className="shrink-0 text-button-tertiary transition-transform group-open:rotate-180" />
-            </summary>
-            <p className={`${p} pb-3`}>A way of working in short focused intervals, traditionally 25 minutes, separated by short breaks, with a longer break after every four rounds.</p>
-          </details>
-          <details className="group border-b border-subtle">
-            <summary className="flex items-center justify-between gap-3 min-h-11 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden type-button text-primary">
-              {"Why do I need breaks?"}
-              <ChevronDownIcon size={16} className="shrink-0 text-button-tertiary transition-transform group-open:rotate-180" />
-            </summary>
-            <p className={`${p} pb-3`}>Attention fades during long stretches of work. A short break every 25 minutes lets you rest before you're drained, so you can keep focusing for longer over the day. The timer starts the break for you, so you don't have to remember.</p>
-          </details>
-          <details className="group border-b border-subtle">
-            <summary className="flex items-center justify-between gap-3 min-h-11 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden type-button text-primary">
-              {"Can it help with ADHD?"}
-              <ChevronDownIcon size={16} className="shrink-0 text-button-tertiary transition-transform group-open:rotate-180" />
-            </summary>
-            <p className={`${p} pb-3`}>Many people with ADHD or AuDHD find that outside structure helps them focus and burn out less: short, clear rounds, switches that happen on their own, and a sound when it's time to change.</p>
-          </details>
-          <details className="group border-b border-subtle">
-            <summary className="flex items-center justify-between gap-3 min-h-11 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden type-button text-primary">
-              {"I'm in hyperfocus. Why should I stop?"}
-              <ChevronDownIcon size={16} className="shrink-0 text-button-tertiary transition-transform group-open:rotate-180" />
-            </summary>
-            <p className={`${p} pb-3`}>Hyperfocus can be productive, but it's also easy to lose track of time, skip food and water, and crash afterwards. Tension can also make your back and neck ache. To avoid that, we recommend getting up during the break, even briefly: check whether you need the bathroom, drink a glass of water or have a snack. It's also a good moment to ask yourself whether you want to keep doing the same thing in the next round. Five minutes is short, so you won't forget what you were working on and can easily pick up where you left off.</p>
-          </details>
-          <details className="group border-b border-subtle">
-            <summary className="flex items-center justify-between gap-3 min-h-11 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden type-button text-primary">
-              {"Is it free? Do I need an account?"}
-              <ChevronDownIcon size={16} className="shrink-0 text-button-tertiary transition-transform group-open:rotate-180" />
-            </summary>
-            <p className={`${p} pb-3`}>
-              {activity
-                ? "It's free and works without an account. The session is kept only while someone is in the Activity and is deleted when the last person leaves."
-                : "It's free and works without an account. Nothing is saved: the log covers the current session and is cleared when you reload or close the page."}
-            </p>
-          </details>
+          {faq.map(([q, a]) => (
+            <details key={q} className="group border-b border-subtle">
+              <summary className="flex items-center justify-between gap-3 min-h-11 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden type-button text-primary">
+                {tr(q)}
+                <ChevronDownIcon size={16} className="shrink-0 text-button-tertiary transition-transform group-open:rotate-180" />
+              </summary>
+              <p className={`${p} pb-3`}>{tr(a)}</p>
+            </details>
+          ))}
         </div>
       </div>
     </section>
   );
 }
 
-// Mute button in the page's top right corner: a personal setting, apart from the timer controls,
-// which act on the shared timer. A toggle button: its name stays "Mute sound" and aria-pressed
-// says whether it's on.
 // Small animations and the hover tooltips, as plain CSS (the pages turn all animations off with
 // "reduce motion"):
-// - speaker-wiggle: the speaker rocks briefly when the sound is switched on or off
-// - reset-spin: the Reset arrow turns once, since resetting a paused 25:00 changes nothing visible
+// - speaker-wiggle, wave-ripple: the speaker rocks and its waves ripple when the sound is switched
 // - toast-in: the toast slides up
+// - reset-spin: the Reset arrow turns once, since resetting a paused 25:00 changes nothing visible
 // - tip: a tooltip over an icon-only button, on hover (after a short pause, on devices that can
 //   hover) and on keyboard focus; screen readers get the button's own name instead
 const uiStyle = document.createElement("style");
@@ -324,6 +322,8 @@ uiStyle.textContent = `
     --sair: var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px));
   }
   .safe-top-right { top: calc(0.75rem + var(--sait)); right: calc(0.75rem + var(--sair)); }
+  /* the button to the left of the corner one, which is 2.75rem wide */
+  .safe-top-right-2 { top: calc(0.75rem + var(--sait)); right: calc(3.5rem + var(--sair)); }
   .safe-bottom { bottom: calc(1.5rem + var(--saib)); }
   @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
   .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
@@ -334,10 +334,16 @@ uiStyle.textContent = `
   .reset-spin { animation: reset-spin 450ms ease-in-out; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
   .toast-in { animation: toast-in 200ms ease-out; }
-  .tip { position: absolute; z-index: 30; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 120ms; }
-  @media (hover: hover) { .has-tip:hover .tip { opacity: 1; transition-delay: 300ms; } }
-  .has-tip:has(:focus-visible:not([data-quiet-focus])) .tip { opacity: 1; }
-  .has-tip .tip.tip-hold { opacity: 0; transition: none; }
+  /* fades out 0.5 s after the pointer leaves, so a tooltip doesn't vanish the moment the cursor slips off */
+  .tip { position: absolute; z-index: 30; white-space: nowrap; cursor: text; -webkit-user-select: text; user-select: text; opacity: 0; visibility: hidden; transition: opacity 120ms 500ms, visibility 120ms 500ms; }
+  /* The pointer can move onto the tooltip and it stays: visibility (not just opacity) keeps a hidden one
+     from reacting, and this invisible edge fills the gap to the button (8px above it, 4px below). */
+  .tip::before { content: ""; position: absolute; z-index: -1; inset: calc(-0.25rem - 1px) 0 calc(-0.5rem - 1px); }
+  @media (hover: hover) { .has-tip:hover .tip { opacity: 1; visibility: visible; transition-delay: 300ms; } }
+  .has-tip:has(:focus-visible:not([data-quiet-focus])) .tip { opacity: 1; visibility: visible; transition-delay: 0ms; }
+  /* its text can be selected: while the mouse button is held, it stays even if the pointer slips off */
+  .has-tip .tip:active { opacity: 1; visibility: visible; transition-delay: 0ms; }
+  .has-tip .tip.tip-hold { opacity: 0; visibility: hidden; transition: none; }
 `;
 document.head.appendChild(uiStyle);
 
@@ -345,9 +351,11 @@ document.head.appendChild(uiStyle);
 // "bottom-end" (below, right-aligned, for a button in the page's top right corner). className
 // positions the wrapper (e.g. "absolute top-3 right-3"). When the text changes (the button was
 // just pressed and now does the opposite), the tooltip disappears and comes back with the new
-// text only once the press animation is over (~0.4s with the usual 0.3s hover delay).
-function Tooltip({ text, side = "top", className = "", inert, children }) {
+// text only once the press animation is over (~0.4s with the usual 0.3s hover delay). hideOnPress: gone after a
+// press until the pointer (or keyboard focus) leaves and comes back, for buttons pressed many times.
+function Tooltip({ text, side = "top", className = "", inert, hideOnPress = false, children }) {
   const [hold, setHold] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const firstText = useRef(text);
   useEffect(() => {
     if (text === firstText.current) return;
@@ -360,9 +368,15 @@ function Tooltip({ text, side = "top", className = "", inert, children }) {
   // the tooltip is placed against the wrapper; one positioned by className already anchors it
   const anchor = /\b(absolute|fixed)\b/.test(className) ? "" : "relative";
   return (
-    <span inert={inert ? "" : undefined} className={`has-tip ${anchor} inline-flex ${className}`}>
+    <span
+      inert={inert ? "" : undefined}
+      className={`has-tip ${anchor} inline-flex ${className}`}
+      onClick={hideOnPress ? (e) => e.target.closest("button") && setPressed(true) : undefined}
+      onPointerLeave={hideOnPress ? () => setPressed(false) : undefined}
+      onBlur={hideOnPress ? () => setPressed(false) : undefined}
+    >
       {children}
-      <span aria-hidden="true" className={`tip ${hold ? "tip-hold" : ""} ${place} px-2 py-1 rounded-lg bg-page text-primary border border-faint type-caption`}
+      <span aria-hidden="true" className={`tip ${hold || pressed ? "tip-hold" : ""} ${place} px-2 py-1 rounded-lg bg-page text-primary border border-faint type-caption`}
         // a soft shadow, kept in code like the other shadows (no shadow tokens)
         style={{ boxShadow: "0 2px 6px rgb(0 0 0 / 0.08)" }}
       >
@@ -400,7 +414,9 @@ function SoundIcon({ muted, animate }) {
   );
 }
 
-// The toast at the bottom confirms the switch; in the Activity (activity) it adds that the setting
+// Sound on/off, to the left of the Settings gear: a personal setting, apart from the timer controls,
+// which act on the shared timer. A toggle button: its name stays "Mute sound alerts" and
+// aria-pressed says whether it's on. The toast at the bottom confirms the switch; in the Activity (activity) it adds that the setting
 // is personal and doesn't mute the others.
 function SoundToggle({ inert, activity = false }) {
   const muted = useSoundMuted();
@@ -414,7 +430,7 @@ function SoundToggle({ inert, activity = false }) {
   }, [presses]);
   return (
     <>
-    <Tooltip text={muted ? "Unmute alerts" : "Mute alerts"} side="bottom-end" className="absolute safe-top-right z-10" inert={inert}>
+    <Tooltip text={tr(muted ? "Unmute sound alerts" : "Mute sound alerts")} side="bottom-end" className="absolute safe-top-right-2 z-10" inert={inert}>
       <button
         type="button"
         onClick={() => {
@@ -423,7 +439,7 @@ function SoundToggle({ inert, activity = false }) {
           setPresses((n) => n + 1);
         }}
         aria-pressed={muted}
-        aria-label="Mute alerts"
+        aria-label={tr("Mute sound alerts")}
         className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
       >
         <SoundIcon muted={muted} animate={presses} />
@@ -433,8 +449,8 @@ function SoundToggle({ inert, activity = false }) {
       // centered by the full-width row, since the toast's own transform is taken by the animation
       <div className="fixed inset-x-0 safe-bottom z-50 flex justify-center pointer-events-none">
         <span key={presses} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
-          {muted ? "Alerts off" : "Alerts on"}
-          {activity && " (only for you)"}
+          {tr(muted ? "Sound alerts off" : "Sound alerts on")}
+          {activity && ` ${tr("(only for you)")}`}
         </span>
       </div>
     )}
@@ -442,7 +458,150 @@ function SoundToggle({ inert, activity = false }) {
   );
 }
 
-// The links are 24px tall (WCAG 2.5.8 minimum target size) even though the text is 12px;
+const THEME_OPTIONS = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+// Settings: the gear in the page's top right corner opens a popup with this device's personal
+// settings — language and theme (the sound has its own button, SoundToggle). Both are kept in the
+// browser's storage and, in the Activity, never shared with the room. A choice is seen at once; Apply keeps it, and
+// Cancel, Escape or a click on the veil around the popup puts everything back. A native modal <dialog>: the browser makes the
+// page behind it inert, closes it on Escape and gives focus back to the gear. As in the other
+// popups, focus starts on the popup itself, where Enter runs Apply.
+function Settings({ inert }) {
+  const ref = useRef(null);
+  const titleId = useId();
+  const hintId = useId();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    moveFocus(dialog);
+    // keep the page behind from scrolling, as with the other popups
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = overflow;
+      dialog.close();
+    };
+  }, [open]);
+  return (
+    <>
+      <Tooltip text={tr("Settings")} side="bottom-end" className="absolute safe-top-right z-10" inert={inert}>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-label={tr("Settings")}
+          className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
+        >
+          <SettingsIcon size={20} />
+        </button>
+      </Tooltip>
+      <dialog
+        ref={ref}
+        tabIndex={-1}
+        aria-labelledby={titleId}
+        aria-describedby={hintId}
+        onClose={() => setOpen(false)}
+        onClick={(e) => {
+          // a click on the veil lands on the dialog element itself, outside its box
+          if (e.target !== e.currentTarget) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) setOpen(false);
+        }}
+        className="w-[calc(100%-3rem)] max-w-[26rem] max-h-[calc(100%-3rem)] m-auto p-0 bg-page text-primary rounded-2xl border border-subtle shadow-xl focus:outline-none"
+      >
+        {open && <SettingsForm dialogRef={ref} titleId={titleId} hintId={hintId} onClose={() => setOpen(false)} />}
+      </dialog>
+    </>
+  );
+}
+
+// The popup's contents. Mounted each time it opens, so the choices start from the current settings.
+function SettingsForm({ dialogRef, titleId, hintId, onClose }) {
+  const { themeChoice, MODE_COLORS: modeColors } = window.DESIGN_TOKENS;
+  const [lang, setLang] = useState(() => window.I18N?.lang() ?? "en");
+  const [theme, setTheme] = useState(() => themeChoice.get());
+  const langOptions = (window.I18N?.LANGS ?? []).map((l) => ({ value: l, label: window.I18N.LANG_NAMES[l] }));
+
+  // Each choice works right away; what it was before comes back however the popup goes away without
+  // Apply (Cancel, Escape, the veil, the session ending for everyone, the page being closed).
+  const applied = useRef(false);
+  useEffect(() => {
+    const before = { lang: window.I18N?.choice(), theme: themeChoice.get() };
+    const putBack = () => {
+      if (applied.current) return;
+      if (window.I18N && window.I18N.choice() !== before.lang) window.I18N.setChoice(before.lang);
+      if (themeChoice.get() !== before.theme) themeChoice.set(before.theme);
+    };
+    window.addEventListener("pagehide", putBack);
+    return () => {
+      window.removeEventListener("pagehide", putBack);
+      putBack();
+    };
+  }, []);
+  function chooseLang(l) {
+    if (l === lang) return;
+    window.I18N.setChoice(l);
+    setLang(l);
+  }
+  function chooseTheme(c) {
+    themeChoice.set(c);
+    setTheme(c);
+  }
+  function apply() {
+    applied.current = true;
+    onClose();
+  }
+
+  // Enter on the popup itself applies; on a control it presses that control as usual
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const onKeyDown = (e) => {
+      if (e.key !== "Enter" || e.target !== dialog) return;
+      e.preventDefault();
+      applyRef.current();
+    };
+    dialog.addEventListener("keydown", onKeyDown);
+    return () => dialog.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  return (
+    <div className="p-6 flex flex-col gap-6">
+      <h2 id={titleId} className="type-heading text-primary">{tr("Settings")}</h2>
+      <p id={hintId} hidden>{tr("Press Enter to apply the settings, or Escape to cancel.")}</p>
+      {window.I18N && <RadioGroup label="Language" options={langOptions} value={lang} onChange={chooseLang} />}
+      <RadioGroup label="Theme" options={THEME_OPTIONS} value={theme} onChange={chooseTheme} />
+      {/* same row as in "Add more rounds": one line while both fit, else Apply above Cancel */}
+      <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="grow h-11 px-6 rounded-xl bg-button-secondary type-button text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover whitespace-nowrap"
+        >
+          {tr("Cancel")}
+        </button>
+        <button
+          type="button"
+          onClick={apply}
+          className="grow-[999] h-11 px-6 rounded-xl text-button-primary type-button bg-button-primary hover:bg-button-primary-hover whitespace-nowrap"
+          style={{ boxShadow: `0 2px 8px -2px ${modeColors.focus.shadow}59` }}
+        >
+          {tr("Apply")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The footer has only the privacy link. It is 24px tall (WCAG 2.5.8 minimum target size) even though the text is 12px;
 // the row's padding is trimmed to match, so the footer keeps its height.
 // privacyHref: the page's privacy policy — the site's own relative page; the Activity passes a full
 // address, since inside Discord only full links open (in the browser, through Discord).
@@ -451,17 +610,10 @@ function Credit({ inert, privacyHref = "privacy.html" }) {
   return (
     <footer
       inert={inert ? "" : undefined}
-      className="w-full flex items-center justify-center gap-1 py-[0.6875rem] type-caption text-muted"
+      className="w-full flex items-center justify-center gap-1 py-[0.6875rem] type-caption text-secondary"
     >
-      <span>
-        Made by{" "}
-        <a href="https://www.linkedin.com/in/kovelskikh/" target="_blank" rel="noopener noreferrer" className={link}>
-          Elena Kovelskikh<span className="sr-only"> on LinkedIn (opens in a new tab)</span>
-        </a>
-      </span>
-      <span aria-hidden="true">·</span>
       <a href={privacyHref} target="_blank" rel="noopener noreferrer" className={link}>
-        Privacy Policy<span className="sr-only"> (opens in a new tab)</span>
+        {tr("Privacy Policy")}<span className="sr-only"> {tr("(opens in a new tab)")}</span>
       </a>
     </footer>
   );
@@ -496,34 +648,35 @@ function RoundsStepper({ label, value, onChange }) {
   // Neither button is ever disabled.
   const fewer = () => onChange(noLimit ? 16 : value === 1 ? null : value - 1);
   const more = () => onChange(noLimit ? 1 : value === 16 ? null : value + 1);
+  // the buttons sit inside the 1px frame, so their corners are 1px tighter than its rounded-xl
   const step =
     "w-11 h-11 flex items-center justify-center bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover";
   return (
     <div role="group" aria-labelledby={labelId} className="w-full flex flex-col items-start gap-2">
-      <div id={labelId} className="type-control text-label">{label}</div>
+      <div id={labelId} className="type-control text-label">{tr(label)}</div>
       <div className="flex items-stretch rounded-xl border border-subtle">
-        <Tooltip text="Fewer rounds">
-          <button type="button" aria-label="Fewer rounds" onClick={fewer} className={`${step} rounded-l-xl`}>
+        <Tooltip text={tr("Remove a round")} hideOnPress>
+          <button type="button" aria-label={tr("Remove a round")} onClick={fewer} className={`${step} rounded-l-[calc(0.75rem-1px)]`}>
             <MinusIcon size={20} />
           </button>
         </Tooltip>
-        <span className="w-24 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
+        <span className="w-28 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
           <span className="flex items-baseline gap-1.5 tabular-nums">
             {noLimit ? (
               <>
                 <span className="type-heading text-primary" aria-hidden="true">∞</span>
-                <span className="sr-only">No limit</span>
+                <span className="sr-only">{tr("No limit")}</span>
               </>
             ) : (
               <>
                 <span className="type-heading text-primary">{value}</span>
-                <span className="type-body text-primary">{value === 1 ? "round" : "rounds"}</span>
+                <span className="type-body text-primary">{tr("round", { n: value })}</span>
               </>
             )}
           </span>
         </span>
-        <Tooltip text="More rounds">
-          <button type="button" aria-label="More rounds" onClick={more} className={`${step} rounded-r-xl`}>
+        <Tooltip text={tr("Add a round")} hideOnPress>
+          <button type="button" aria-label={tr("Add a round")} onClick={more} className={`${step} rounded-r-[calc(0.75rem-1px)]`}>
             <PlusIcon size={20} />
           </button>
         </Tooltip>

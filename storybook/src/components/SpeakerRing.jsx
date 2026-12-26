@@ -11,7 +11,7 @@ export function SpeakerRing({ minutes = 5, secondsLeft = 5 * 60, timeUp = false 
   const bandId = `speaker-band-${uid}`;
 
   const overtime = secondsLeft <= 0;
-  const { emoji, arc: arcColor, shadow: shadowColor } = RETRO_MODES[roleFor(minutes)];
+  const { emoji, arc: arcColor, ringTip } = RETRO_MODES[roleFor(minutes)];
   const total = minutes * 60;
   const progress = overtime ? 1 : Math.min(1, Math.max(0, 1 - secondsLeft / total));
   const radius = 120;
@@ -28,9 +28,9 @@ export function SpeakerRing({ minutes = 5, secondsLeft = 5 * 60, timeUp = false 
       <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
         <defs>
           <radialGradient id={shadowId}>
-            <stop offset="0%" stopColor={shadowColor} stopOpacity="0.25" />
-            <stop offset="45%" stopColor={shadowColor} stopOpacity="0.07" />
-            <stop offset="100%" stopColor={shadowColor} stopOpacity="0" />
+            <stop offset="0%" stopColor={ringTip} stopOpacity="0.4" />
+            <stop offset="45%" stopColor={ringTip} stopOpacity="0.11" />
+            <stop offset="100%" stopColor={ringTip} stopOpacity="0" />
           </radialGradient>
           <clipPath id={bandId}>
             <path

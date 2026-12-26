@@ -32,11 +32,11 @@ export function SoundIcon({ muted, animate = 0 }) {
 }
 
 // Mutes the end-of-round alerts on this device only (a personal setting, remembered in the
-// browser; in the Activity it isn't shared with the room). Sits in the page's top right corner;
-// tertiary button colors, no background. A toggle: its name stays "Mute alerts" and aria-pressed
+// browser; in the Activity it isn't shared with the room). Sits to the left of the Settings gear;
+// tertiary button colors, no background. A toggle: its name stays "Mute sound alerts" and aria-pressed
 // says whether it's on; the tooltip says what a press will do. A press also plays a short sound
 // (a dull knock when muting, two notes when unmuting; not in Storybook) and shows a toast:
-// "Alerts off" / "Alerts on", with "(only for you)" in the Activity.
+// "Sound alerts off" / "Sound alerts on", with "(only for you)" in the Activity.
 // inline: in normal flow instead of the corner, and the toast under it (for Storybook).
 export function SoundToggle({ muted = false, onChange = () => {}, activity = false, inline = false }) {
   const [presses, setPresses] = useState(0);
@@ -49,7 +49,7 @@ export function SoundToggle({ muted = false, onChange = () => {}, activity = fal
   }, [presses]);
   return (
     <div className={inline ? "flex flex-col items-end gap-6 w-56" : ""}>
-      <Tooltip text={muted ? "Unmute alerts" : "Mute alerts"} side="bottom-end" className={inline ? "" : "absolute top-3 right-3 z-10"}>
+      <Tooltip text={muted ? "Unmute sound alerts" : "Mute sound alerts"} side="bottom-end" className={inline ? "" : "absolute top-3 right-14 z-10"}>
         <button
           type="button"
           onClick={() => {
@@ -57,16 +57,16 @@ export function SoundToggle({ muted = false, onChange = () => {}, activity = fal
             setPresses((n) => n + 1);
           }}
           aria-pressed={muted}
-          aria-label="Mute alerts"
+          aria-label="Mute sound alerts"
           className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
         >
           <SoundIcon muted={muted} animate={presses} />
         </button>
       </Tooltip>
       {inline ? (
-        <div className="h-7 self-center">{toastOn && <Toast inline text={`${muted ? "Alerts off" : "Alerts on"}${activity ? " (only for you)" : ""}`} />}</div>
+        <div className="h-7 self-center">{toastOn && <Toast inline text={`${muted ? "Sound alerts off" : "Sound alerts on"}${activity ? " (only for you)" : ""}`} />}</div>
       ) : (
-        toastOn && <Toast text={`${muted ? "Alerts off" : "Alerts on"}${activity ? " (only for you)" : ""}`} />
+        toastOn && <Toast text={`${muted ? "Sound alerts off" : "Sound alerts on"}${activity ? " (only for you)" : ""}`} />
       )}
     </div>
   );

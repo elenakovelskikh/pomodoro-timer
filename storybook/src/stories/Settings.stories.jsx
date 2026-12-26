@@ -1,0 +1,33 @@
+import { useState } from "react";
+import { SettingsButton, SettingsPanel } from "../components/Settings";
+
+export default {
+  title: "Components/Settings",
+  component: SettingsPanel,
+  tags: ["autodocs"],
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "The gear in the page's top right corner (site and timer Activity; the Retro pages don't have it) opens this popup: language and theme for this device only (the sound has its own button, SoundToggle). Language starts as the browser's (English, Russian or German, else English), theme as the device's (System). Both are remembered in the browser and, in the Activity, not shared with the room. A choice is seen at once; Apply keeps it, and Cancel, Escape or a click on the veil puts everything back. In the app the popup is a native modal dialog, and focus goes back to the gear when it closes. The texts are shown in English here; in the app they follow the chosen language. Switching the theme here doesn't change Storybook: use the Theme button in the toolbar.",
+      },
+    },
+  },
+  argTypes: {
+    lang: { control: "inline-radio", options: ["en", "ru", "de"], description: "Language", table: { type: { summary: '"en" | "ru" | "de"' } } },
+    theme: { control: "inline-radio", options: ["system", "light", "dark"], description: "Theme", table: { type: { summary: '"system" | "light" | "dark"' } } },
+  },
+  args: { lang: "en", theme: "system" },
+  render: (args) => {
+    const [v, setV] = useState(args);
+    const set = (k) => (x) => setV((o) => ({ ...o, [k]: x }));
+    return <SettingsPanel {...args} {...v} onLangChange={set("lang")} onThemeChange={set("theme")} />;
+  },
+};
+
+export const Popup = {};
+export const Button = {
+  name: "Gear button",
+  parameters: { docs: { description: { story: "Hover it, or Tab to it, for the tooltip." } } },
+  render: () => <div className="p-12"><SettingsButton inline /></div>,
+};

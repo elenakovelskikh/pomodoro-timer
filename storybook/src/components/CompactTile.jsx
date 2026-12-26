@@ -6,8 +6,8 @@ import { VolumeOffIcon } from "./Icons";
 // when it's minimised next to the participants' video. The full layout doesn't fit there, so the
 // tile gets the top of the full view — mode label and ring, with the same contents and proportions
 // — scaled to the space there is, without the controls. Sizes are scaled inline (the text styles'
-// fixed sizes wouldn't fit); colors are tokens. The caption is the one thing not scaled all the
-// way down, since 14px would become unreadable.
+// fixed sizes wouldn't fit); colors are tokens. The caption ("Round N", "Paused") scales with the
+// rest, so it keeps its proportions on the smallest tile.
 //
 // The ring sits 4px closer to the mode label than the scaled full-view gap, which looked loose on
 // a small tile. alertsOff: this participant muted the end-of-round alerts (see SoundToggle); the
@@ -38,10 +38,10 @@ export function CompactTile({ width = 150, height = 150, mode = "focus", state =
   return (
     <div
       className="relative flex flex-col items-center justify-center bg-page overflow-hidden"
-      style={{ width, height, "--mode-accent": accent, "--mode-accent-hover": accentHover }}
+      style={{ width, height, "--mode-text": MODES[mode].text, "--mode-accent": accent, "--mode-accent-hover": accentHover }}
     >
       {alertsOff && (
-        <span role="img" aria-label="Alerts off" className="absolute text-secondary" style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}>
+        <span role="img" aria-label="Sound alerts off" className="absolute text-secondary" style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}>
           <VolumeOffIcon size={Math.max(12, px(20))} />
         </span>
       )}
@@ -69,7 +69,7 @@ export function CompactTile({ width = 150, height = 150, mode = "focus", state =
               {formatTime(secondsLeft)}
             </div>
           )}
-          <div className="flex items-center justify-center text-secondary" style={{ fontSize: Math.max(8, px(14)), lineHeight: 1, height: px(30), marginTop: px(12) }}>
+          <div className="flex items-center justify-center text-secondary" style={{ fontSize: px(14), lineHeight: 1, height: px(30), marginTop: px(12) }}>
             {caption}
           </div>
         </div>

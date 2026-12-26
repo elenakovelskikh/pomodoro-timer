@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-themed data-translated>
 <head>
 <meta charset="UTF-8" />
 <title>Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</title>
@@ -25,7 +25,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"Violet Tomato","url":"https://elenakovelskikh.github.io/pomodoro-timer/","applicationCategory":"ProductivityApplication","operatingSystem":"Any","description":"A free Pomodoro timer for study and coworking that switches automatically between focus rounds and breaks, with an optional round limit, an optional long break every 4th round and a time log of every session.","featureList":["Automatic focus/break switching","Optional round limit or unlimited rounds","Optional long break every 4th round","Time log of every focus round and break","Sound alerts","Keyboard and screen reader accessible"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Elena Kovelskikh"},"inLanguage":"en","isAccessibleForFree":true}
+{"@context":"https://schema.org","@type":"WebApplication","name":"Violet Tomato","url":"https://elenakovelskikh.github.io/pomodoro-timer/","applicationCategory":"ProductivityApplication","operatingSystem":"Any","description":"A free Pomodoro timer for study and coworking that switches automatically between focus rounds and breaks, with an optional round limit, an optional long break every fourth round and a time log of every session.","featureList":["Automatic focus/break switching","Optional round limit or unlimited rounds","Optional long break every fourth round","Time log of every focus round and break","Sound alerts","Keyboard and screen reader accessible"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Elena Kovelskikh"},"inLanguage":"en","isAccessibleForFree":true}
 </script>
 <!-- Libraries are vendored (not loaded from CDNs), so the page doesn't depend on third-party hosts
      and the Tailwind version stays pinned -->
@@ -34,6 +34,8 @@
 <script src="vendor/babel.min.js"></script>
 <script src="vendor/tailwindcss-3.4.17.js"></script>
 <script src="design-tokens.js"></script>
+<!-- translations (Russian, German) and the language setting -->
+<script src="shared/i18n.js"></script>
 <script>
   // Without this, tapping a button on a touch device leaves its hover: styles (e.g. the
   // darker background on the round control buttons) stuck on until something else is tapped,
@@ -74,7 +76,7 @@
 <noscript>
 <main style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;text-align:center;color:#444">
 <h1>Automatic Pomodoro Timer for Study &amp; Coworking</h1>
-<p>Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Set a round limit, or let it run without one, and choose whether every 4th round gets a longer break. Free, no sign-up.</p>
+<p>Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Set a round limit, or let it run without one, and choose whether every fourth round gets a longer break. Free, no sign-up.</p>
 <p>Please enable JavaScript to use the timer.</p>
 </main>
 </noscript>
@@ -95,6 +97,7 @@ const MODES = {
 };
 
 function PomodoroTimer() {
+  useLang(); // re-render everything in the new language when it's switched in Settings
   const [mode, setMode] = useState("focus");
   const [resetSpins, setResetSpins] = useState(0); // bumped on each Reset press, to replay its icon turn
   const [secondsLeft, setSecondsLeft] = useState(FOCUS_MIN * 60);
@@ -329,9 +332,9 @@ function PomodoroTimer() {
 
   useEffect(() => {
     document.title = isRunning
-      ? `${formatTime(secondsLeft)} — ${MODES[mode].label}`
+      ? `${formatTime(secondsLeft)} — ${tr(MODES[mode].label)}`
       : "Violet Tomato – Automatic Pomodoro Timer for Study & Coworking";
-  }, [secondsLeft, mode, isRunning]);
+  }, [secondsLeft, mode, isRunning, tr(MODES[mode].label)]);
 
   // Lock background scroll while a popup covers the screen — otherwise the page behind it can
   // still be scrolled (e.g. by touch drag), even though it's inert and visually dimmed.
@@ -465,21 +468,21 @@ function PomodoroTimer() {
     y: 140 + radius * Math.sin((shadowDeg * Math.PI) / 180),
   };
 
-  const centerLabel = mode === "focus" ? `Round ${completedCycles + 1}` : "";
-  const completeText = mode === "focus" ? "Focus round complete" : mode === "break" ? "Break complete" : "Long break complete";
-  const roundsText = completedCycles === 1 ? "You completed 1 round" : `You completed all ${completedCycles} rounds`;
+  const centerLabel = mode === "focus" ? tr("Round {n}", { n: completedCycles + 1 }) : "";
+  const completeText = tr(mode === "focus" ? "Focus round complete" : mode === "break" ? "Break complete" : "Long break complete");
+  const roundsText = completedCycles === 1 ? tr("You completed 1 round") : tr("You completed all {n} rounds", { n: completedCycles });
 
   // Read out by screen readers whenever it changes: round starts, round ends, session end.
   // It doesn't include the time, so it stays quiet while the clock ticks or the timer is paused.
   const status = sessionComplete
-    ? `${completionHeading} ${roundsText}`
+    ? `${tr(completionHeading)} ${roundsText}`
     : !setupComplete
     ? ""
     : isTransitioning
     ? completeText
     : mode === "focus"
-    ? `Focus, round ${completedCycles + 1}`
-    : MODES[mode].label;
+    ? tr("Focus, round {n}", { n: completedCycles + 1 })
+    : tr(MODES[mode].label);
   // The live region gets the text a moment later: the same click or Enter also moves focus (e.g.
   // Start → Pause), and VoiceOver drops a live update that lands together with a focus change.
   const [announcement, setAnnouncement] = useState("");
@@ -500,7 +503,7 @@ function PomodoroTimer() {
         <div inert={addRoundsModalOpen || newSessionModalOpen ? "" : undefined} className="w-full max-w-xs bg-page rounded-2xl border border-subtle p-6 flex flex-col items-center text-center">
           <div className="type-emoji leading-normal" aria-hidden="true">🎉</div>
           <div className="w-full flex flex-col items-center mt-5">
-            <h2 ref={completionHeadingRef} tabIndex={-1} className="type-heading text-primary focus:outline-none">{completionHeading}</h2>
+            <h2 ref={completionHeadingRef} tabIndex={-1} className="type-heading text-primary focus:outline-none">{tr(completionHeading)}</h2>
             <button
               onClick={() => setSummaryLogOpen((o) => !o)}
               disabled={history.length === 0}
@@ -530,40 +533,37 @@ function PomodoroTimer() {
             }}
             className="w-full flex items-center justify-center type-control text-button-tertiary hover:text-button-tertiary-hover h-11 mt-1"
           >
-            Add more rounds
+            {tr("Add more rounds")}
           </button>
           <button
             onClick={() => setNewSessionModalOpen(true)}
             className="w-full flex items-center justify-center type-control text-button-tertiary hover:text-button-tertiary-hover h-11"
           >
-            Set up new session
+            {tr("Set up new session")}
           </button>
         </div>
 
         {newSessionModalOpen && (
           <Dialog
-            title="Set up new session"
-            description="Are you sure you want to set up a new session? The session log will be deleted, and this can't be undone."
+            title={tr("Set up new session")}
+            description={tr("Are you sure you want to set up a new session? The session log will be deleted, and this can't be undone.")}
             onClose={() => setNewSessionModalOpen(false)}
           >
-            {/* Not going ahead is the safe choice, so Cancel is the primary button and comes first.
-                While both fit on one line (a row of 20.75rem or more) each is as wide as its text,
-                Cancel on the left edge and the other on the right; narrower, they stack at full
-                width with Cancel on top. The basis is huge and positive below the threshold (one
-                button per line, capped at full width) and negative, so ignored, above it. */}
-            <div className="w-full flex flex-wrap justify-between gap-2">
+            {/* Not going ahead is the safe choice, so Cancel is the primary button and comes first. The
+                row is as in "Add more rounds" below, but stacks with Cancel on top. */}
+            <div className="w-full mt-4 flex flex-wrap gap-2">
               <button
                 onClick={() => setNewSessionModalOpen(false)}
-                className="max-w-full basis-[calc((20.75rem_-_100%)*999)] h-11 px-6 rounded-xl text-button-primary type-button bg-button-primary hover:bg-button-primary-hover whitespace-nowrap"
+                className="grow-[999] h-11 px-6 rounded-xl text-button-primary type-button bg-button-primary hover:bg-button-primary-hover whitespace-nowrap"
                 style={{ boxShadow: `0 2px 8px -2px ${MODE_COLORS.focus.shadow}59` }}
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 onClick={setUpNewSession}
-                className="max-w-full basis-[calc((20.75rem_-_100%)*999)] h-11 px-6 rounded-xl bg-button-secondary type-button text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover whitespace-nowrap"
+                className="grow h-11 px-6 rounded-xl bg-button-secondary type-button text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover whitespace-nowrap"
               >
-                Yes, set up new session
+                {tr("Yes, set up new session")}
               </button>
             </div>
           </Dialog>
@@ -571,8 +571,8 @@ function PomodoroTimer() {
 
         {addRoundsModalOpen && (
           <Dialog
-            title="Add more rounds"
-            enterHint="Press Enter to add the rounds, or Escape to cancel."
+            title={tr("Add more rounds")}
+            enterHint={tr("Press Enter to add the rounds, or Escape to cancel.")}
             onSubmit={confirmAddRounds}
             onClose={() => setAddRoundsModalOpen(false)}
           >
@@ -592,12 +592,12 @@ function PomodoroTimer() {
             {/* One row (Cancel hugging its text, CTA taking the rest) while both labels fit on one line;
                 once they don't, the CTA wraps onto its own line and wrap-reverse puts it above Cancel,
                 both full width. The 1 : 999 grow ratio keeps Cancel hugging in the one-row case. */}
-            <div className="w-full flex flex-wrap-reverse gap-2">
+            <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
               <button
                 onClick={() => setAddRoundsModalOpen(false)}
                 className="grow h-11 px-6 rounded-xl bg-button-secondary type-button text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover whitespace-nowrap"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 onClick={confirmAddRounds}
@@ -605,16 +605,17 @@ function PomodoroTimer() {
                 style={{ boxShadow: `0 2px 8px -2px ${MODE_COLORS.focus.shadow}59` }}
               >
                 {addRoundsAmount === null
-                  ? "Continue without a limit"
+                  ? tr("Continue without a limit")
                   : addRoundsAmount === 1
-                  ? "Add 1 round"
-                  : `Add ${addRoundsAmount} rounds`}
+                  ? tr("Add 1 round")
+                  : tr("Add {n} rounds", { n: addRoundsAmount })}
               </button>
             </div>
           </Dialog>
         )}
         </main>
         <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} />
+        <Settings inert={addRoundsModalOpen || newSessionModalOpen} />
         <About inert={addRoundsModalOpen || newSessionModalOpen} />
         <Credit inert={addRoundsModalOpen || newSessionModalOpen} />
       </div>
@@ -622,20 +623,16 @@ function PomodoroTimer() {
   }
 
   return (
-    <div className="w-full flex flex-col bg-page" style={{ "--mode-accent": accent, "--mode-accent-hover": MODES[mode].accentHover }}>
+    <div className="w-full flex flex-col bg-page" style={{ "--mode-text": MODES[mode].text, "--mode-accent": accent, "--mode-accent-hover": MODES[mode].accentHover }}>
       {announcer}
       <div className="min-h-[100svh] w-full flex items-start justify-center p-6 pt-16">
       {!setupComplete && (
         <Dialog
-          title="Automatic Pomodoro Focus Timer"
-          enterHint="Press Enter to start with these settings."
+          title={tr("Automatic Pomodoro Focus Timer")}
+          enterHint={tr("Press Enter to start with these settings.")}
           onSubmit={startSession}
-          description={
-            <>
-              Start once: 25&#8209;minute focus rounds and 5&#8209;minute breaks switch automatically, each
-              one is logged and ends with a sound alert. Every 4th round gets an optional longer break.
-            </>
-          }
+          // non-breaking hyphens keep "25-minute" and "5-minute" on one line
+          description={tr("Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Every fourth round gets an optional longer break.").replace(/(\d+)-/g, "$1\u2011")}
         >
           <RoundsStepper label="Number of rounds" value={roundsLimit} onChange={setRoundsLimit} />
           <RadioGroup
@@ -646,10 +643,10 @@ function PomodoroTimer() {
           />
           <button
             onClick={startSession}
-            className="w-full h-11 px-6 rounded-xl text-button-primary type-button bg-button-primary hover:bg-button-primary-hover"
+            className="w-full mt-4 h-11 px-6 rounded-xl text-button-primary type-button bg-button-primary hover:bg-button-primary-hover"
             style={{ boxShadow: `0 2px 8px -2px ${MODE_COLORS.focus.shadow}59` }}
           >
-            Start
+            {tr("Start")}
           </button>
         </Dialog>
       )}
@@ -657,16 +654,16 @@ function PomodoroTimer() {
       <main inert={!setupComplete ? "" : undefined} className="w-full max-w-sm flex flex-col items-center">
         <h1 className="sr-only">Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</h1>
         <h2 className="type-mode-label uppercase text-mode">
-          {MODES[mode].label}
+          {tr(MODES[mode].label)}
         </h2>
 
         <div className={`relative w-72 h-72 mt-6 ${isTransitioning ? "animate-pulse" : ""}`}>
           <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
             <defs>
               <radialGradient id="ring-tip-shadow">
-                <stop offset="0%" stopColor={shadowColor} stopOpacity="0.25" />
-                <stop offset="45%" stopColor={shadowColor} stopOpacity="0.07" />
-                <stop offset="100%" stopColor={shadowColor} stopOpacity="0" />
+                <stop offset="0%" stopColor={MODES[mode].ringTip} stopOpacity="0.4" />
+                <stop offset="45%" stopColor={MODES[mode].ringTip} stopOpacity="0.11" />
+                <stop offset="100%" stopColor={MODES[mode].ringTip} stopOpacity="0" />
               </radialGradient>
               {/* keeps the shadow inside the ring's band */}
               <clipPath id="ring-band">
@@ -732,7 +729,7 @@ function PomodoroTimer() {
         </div>
 
         <div className="flex items-center gap-5 mt-6">
-          <Tooltip text={`Reset ${mode === "focus" ? "round" : "break"}`}>
+          <Tooltip text={tr(mode === "focus" ? "Reset round" : "Reset break")}>
           <button
             onClick={() => {
               if (isTransitioning) return;
@@ -741,7 +738,7 @@ function PomodoroTimer() {
             }}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label={`Reset ${mode === "focus" ? "round" : "break"}`}
+            aria-label={tr(mode === "focus" ? "Reset round" : "Reset break")}
           >
             <span key={resetSpins} className={`flex ${resetSpins ? "reset-spin" : ""}`}>
               <RotateCcwIcon size={20} />
@@ -758,12 +755,12 @@ function PomodoroTimer() {
               : "Resume";
             const looksActive = buttonLabel === "Pause";
             return (
-              <Tooltip text={buttonLabel}>
+              <Tooltip text={tr(buttonLabel)}>
               <button
                 ref={playPauseRef}
                 onClick={() => !isTransitioning && handlePlayPause()}
                 aria-disabled={isTransitioning || undefined}
-                aria-label={buttonLabel}
+                aria-label={tr(buttonLabel)}
                 className={`flex items-center justify-center h-14 w-14 rounded-full aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${
                   looksActive ? "bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover" : "bg-button-mode hover:bg-button-mode-hover text-button-primary"
                 }`}
@@ -774,12 +771,12 @@ function PomodoroTimer() {
               </Tooltip>
             );
           })()}
-          <Tooltip text={`Skip ${mode === "focus" ? "round" : "break"}`}>
+          <Tooltip text={tr(mode === "focus" ? "Skip round" : "Skip break")}>
           <button
             onClick={() => !isTransitioning && handleSkip()}
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center rounded-full bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11 w-11"
-            aria-label={`Skip ${mode === "focus" ? "round" : "break"}`}
+            aria-label={tr(mode === "focus" ? "Skip round" : "Skip break")}
           >
             <SkipForwardIcon size={20} />
           </button>
@@ -795,7 +792,7 @@ function PomodoroTimer() {
             aria-disabled={isTransitioning || undefined}
             className="flex items-center justify-center type-control text-button-tertiary hover:text-button-tertiary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11"
           >
-            {mode === "longBreak" ? "Switch to 5 min break" : mode === "break" ? "Switch to long break" : "Start long break"}
+            {tr(mode === "longBreak" ? "Switch to short break" : mode === "break" ? "Switch to long break" : "Start long break")}
           </button>
           {mode === "longBreak" && (
             <button
@@ -803,7 +800,7 @@ function PomodoroTimer() {
               aria-disabled={isTransitioning || undefined}
               className="flex items-center justify-center type-control text-button-tertiary hover:text-button-tertiary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed h-11"
             >
-              Add another 5 min
+              {tr("Add another 5 min")}
             </button>
           )}
         </div>
@@ -819,7 +816,7 @@ function PomodoroTimer() {
           >
             <span className="flex items-baseline gap-1.5">
               <span className="type-heading text-primary">{completedCycles}</span>
-              <span className="type-body text-primary">completed</span>
+              <span className="type-body text-primary">{tr("completed", { n: completedCycles })}</span>
               {completedCycles > 0 && (
                 <span className="self-end py-px">
                   {logOpen ? (
@@ -838,6 +835,7 @@ function PomodoroTimer() {
       </main>
       </div>
       <SoundToggle inert={!setupComplete} />
+      <Settings inert={!setupComplete} />
       <About inert={!setupComplete} />
       <Credit inert={!setupComplete} />
     </div>
