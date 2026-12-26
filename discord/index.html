@@ -956,9 +956,10 @@ function PomodoroTimer() {
       : !isRunning
       ? tr("Paused")
       : centerLabel;
-    // Sizes are scaled inline (the text styles' fixed sizes would not fit); colors are tokens.
+    // Sizes are scaled inline (the text styles' fixed sizes would not fit); colors are tokens
+    // (tile-*: in the dark theme the tile has the mode's color, or it would melt into Discord's background).
     return (
-      <div className="relative w-full flex flex-col items-center justify-center bg-page overflow-hidden" style={{ height: "100vh", ...modeVars }}>
+      <div className="relative w-full flex flex-col items-center justify-center overflow-hidden" style={{ height: "100vh", background: MODES[mode].tileBg }}>
         {announcer}
         {/* shown only when your end sound is off (a personal setting, see SoundToggle); sound on is
             the usual state and needs no mark */}
@@ -966,13 +967,13 @@ function PomodoroTimer() {
           <span
             role="img"
             aria-label={tr("Sound alerts off")}
-            className="absolute text-secondary"
+            className="absolute text-tile-caption"
             style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
           >
             <VolumeOffIcon size={Math.max(12, px(20))} />
           </span>
         )}
-        <div className="font-bold tracking-wide uppercase text-mode" style={{ fontSize: px(20), lineHeight: 1 }}>
+        <div className="font-bold tracking-wide uppercase" style={{ fontSize: px(20), lineHeight: 1, color: MODES[mode].tileText }}>
           {sessionComplete ? tr("Done") : tr(MODES[mode].label)}
         </div>
         <div
@@ -981,10 +982,10 @@ function PomodoroTimer() {
           style={{ width: px(288), height: px(288), marginTop: Math.max(2, px(24) - 4) }}
         >
           <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
-            <circle cx="140" cy="140" r={radius} fill="none" className="stroke-ring-track" strokeWidth="10" />
+            <circle cx="140" cy="140" r={radius} fill="none" className="stroke-tile-track" strokeWidth="10" />
             {!sessionComplete && secondsLeft > 0 && (
               <circle
-                cx="140" cy="140" r={radius} fill="none" stroke={arcColor} strokeWidth="10"
+                cx="140" cy="140" r={radius} fill="none" stroke={MODES[mode].tileArc} strokeWidth="10"
                 strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashoffset}
                 style={{ transition: "stroke-dashoffset 1s linear" }}
               />
@@ -1003,7 +1004,7 @@ function PomodoroTimer() {
             )}
             {/* the caption scales with everything else, so "Round N" keeps its proportions on the smallest tile */}
             <div
-              className="flex items-center justify-center text-secondary"
+              className="flex items-center justify-center text-tile-caption"
               style={{ fontSize: px(14), lineHeight: 1, height: px(30), marginTop: px(12) }}
             >
               {caption}

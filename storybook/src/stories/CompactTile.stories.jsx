@@ -5,7 +5,7 @@ export default {
   title: "Components/CompactTile",
   component: CompactTile,
   tags: ["autodocs"],
-  parameters: { docs: { description: { component: "Discord Activity only. The minimised Activity next to the participants' video: the top of the timer screen scaled down, without the controls." } } },
+  parameters: { docs: { description: { component: "Discord Activity only. The minimised Activity next to the participants' video: the top of the timer screen scaled down, without the controls. In the dark theme it has the current mode's dark color, so it stands out from Discord's own dark background." } } },
   argTypes: {
     width: { control: { type: "range", min: 100, max: 300, step: 10 }, description: "Tile width in px (set by Discord)", table: { type: { summary: "number" } } },
     height: { control: { type: "range", min: 100, max: 300, step: 10 }, description: "Tile height in px (set by Discord)", table: { type: { summary: "number" } } },
@@ -24,5 +24,6 @@ export default {
 export const Running = {};
 export const Paused = { args: { state: "paused" } };
 export const Break = { args: { mode: "break", secondsLeft: 180, progress: 0.4 } };
+export const LongBreak = { name: "Long break", args: { mode: "longBreak", secondsLeft: 414, progress: 0.77 } };
 export const Done = { args: { state: "done" } };
 export const AlertsOff = { name: "Alerts off", args: { alertsOff: true }, parameters: { docs: { description: { story: "Only this participant's tile shows it; sound on shows nothing." } } } };
