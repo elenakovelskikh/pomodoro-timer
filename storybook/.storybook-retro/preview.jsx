@@ -5,6 +5,6 @@ export default {
   ...preview,
   parameters: {
     ...preview.parameters,
-    options: { storySort: { order: ["Retro", ["SpeakerRing", "PresetPills", "TurnLog", "TimerRing", "ControlRow"]] } },
+    options: { storySort: { order: ["Retro", ["RetroRing", "RetroTile", "ControlRow", "PresetPills", "TurnLog"]] } },
   },
 };
