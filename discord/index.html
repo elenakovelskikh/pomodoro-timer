@@ -135,6 +135,9 @@ let db = null;
 // - opens: times the Activity was opened (once per page load)
 // - sessions: opens that found a room nobody was in yet, plus every further session started in the
 //   same room (Start after "Set up new session"), counted once by the write that started it
+// - sessionsStarted: sessions, first or further, whose Start was pressed, counted once by the write
+//   that started them (sessions − sessionsStarted = left at the setup popup; sessionsStarted −
+//   sessionsWithRound = started, but no round finished)
 // - rounds: focus rounds completed, counted once per room by whoever's write ended them
 //   (rounds ÷ sessions = average rounds per session)
 // - opensWithRound: opens during which at least one focus round ended (once per page load)
@@ -159,12 +162,18 @@ function countStats(fields) {
     .update(Object.fromEntries(Object.entries(fields).map(([k, n]) => [k, inc(n)])))
     .catch((err) => console.warn("Usage count not recorded:", err));
 }
+// Whoever opens an empty room marks it as opened, so the next one to come doesn't take it for a new
+// session while the setup popup is still untouched. The mark holds no session: to the timer, a room
+// with only the mark is as good as empty (someone's running timer is put back over it).
+const OPENED_MARK = { rev: 1, json: JSON.stringify({ justOpened: true }) };
 function recordUsage(stateRef) {
   if (!countUsage) return;
   countUsage = false;
   stateRef
     .once("value")
-    .then((snap) => countStats(snap.exists() ? { opens: 1 } : { opens: 1, sessions: 1 }))
+    // false: don't show the mark here before the database has accepted it
+    .then((snap) => (snap.exists() ? { committed: false } : stateRef.transaction((cur) => (cur ? undefined : OPENED_MARK), undefined, false)))
+    .then(({ committed }) => countStats(committed ? { opens: 1, sessions: 1 } : { opens: 1 }))
     .catch((err) => console.warn("Usage count not recorded:", err));
 }
 // The session in a stored room value ({ rev, json }), {} for none
@@ -172,6 +181,7 @@ const sessionOf = (value) => {
   try { return (value && JSON.parse(value.json)) || {}; } catch (err) { return {}; }
 };
 const cyclesOf = (value) => sessionOf(value).completedCycles || 0;
+const hasSession = (value) => !!value && !sessionOf(value).justOpened; // false: empty, or only OPENED_MARK
 
 // Loads Firebase and opens the room. Kept while it works; after a failure the next call starts over
 // (only the scripts that didn't load are fetched again).
@@ -196,7 +206,7 @@ function connect(roomId) {
     const watchRounds = (snap) => {
       // the state disappears for a moment whenever someone leaves, and is then put back: not a new
       // round, so the last known count stays
-      if (!snap.exists() && lastCycles !== null) return;
+      if (!hasSession(snap.val()) && lastCycles !== null) return;
       const cycles = cyclesOf(snap.val());
       if (lastCycles !== null && cycles > lastCycles) {
         stateRef.off("value", watchRounds);
@@ -236,16 +246,18 @@ function connect(roomId) {
         };
       },
       // Writes only if nobody else changed the room since baseRev; otherwise the write is dropped
-      // and subscribe() delivers the state that got there first.
-      publish(baseRev, next) {
+      // and subscribe() delivers the state that got there first. started: this write carries a
+      // Start that isn't in the room yet (see startPending in the component).
+      publish(baseRev, next, started) {
         const value = { rev: next.rev, json: JSON.stringify(next) };
-        let before = null; // the room's session before this write; null: the room was empty
+        let before = null; // the room's session before this write; null: there was none
         stateRef
           .transaction((cur) => {
-            before = cur ? sessionOf(cur) : null;
+            before = hasSession(cur) ? sessionOf(cur) : null;
             return (cur ? cur.rev : 0) === baseRev ? value : undefined;
           })
           .then(({ committed }) => {
+            if (committed && started) countStats({ sessionsStarted: 1 });
             // rounds: counted by the one write that ended them, so a room counts each round once.
             // A write into an empty room only puts back a timer that was already going (someone
             // just left, see below in the component), so its rounds aren't counted again.
@@ -353,6 +365,7 @@ const INITIAL_STATE = {
   longBreakMinutes: 30,
   roundsLimit: null, // null = unlimited (default), number = limit
   setupComplete: false,
+  justOpened: false, // the room was opened but nothing in it has been touched yet (see OPENED_MARK)
   followsSession: false, // set up with "Set up new session", after another one in this room (for the usage counts)
   sessionComplete: false,
   endedEarly: false, // the session was ended with "End session" rather than by reaching the round limit
@@ -557,6 +570,10 @@ function PomodoroTimer() {
   const [state, setState] = useState(INITIAL_STATE);
   const stateRef = useRef(INITIAL_STATE);
   const syncRef = useRef(null);
+  // Start was pressed here and the room doesn't have it yet. Usually it goes out with the same
+  // write; if it was pressed before the connection came up, with the first write after that.
+  // Only for the usage counts: tells a real start from putting back a timer already going.
+  const startPending = useRef(false);
   // "loading": the first seconds, while the room's state is fetched (blank screen, so nobody sees
   // the setup popup flash before a running session appears); "connecting": still trying after
   // that, the timer is shown but only works locally until it connects; "synced"; "local" (no room:
@@ -579,10 +596,11 @@ function PomodoroTimer() {
     const base = stateRef.current;
     const reduced = reduce(base, action, now());
     if (reduced === base) return;
-    const next = { ...reduced, rev: base.rev + 1 };
+    const next = { ...reduced, justOpened: false, rev: base.rev + 1 };
     stateRef.current = next;
     setState(next);
-    if (syncRef.current) syncRef.current.publish(base.rev, next);
+    if (!base.setupComplete && next.setupComplete) startPending.current = true;
+    if (syncRef.current) syncRef.current.publish(base.rev, next, startPending.current);
   }, []);
 
   // Connects to the room; runs again for every "Try again" (syncAttempt).
@@ -630,18 +648,21 @@ function PomodoroTimer() {
           received = true;
           clearTimeout(showTimer);
           clearTimeout(giveUp);
-          if (value) {
-            const next = { ...INITIAL_STATE, ...JSON.parse(value.json), rev: value.rev };
-            stateRef.current = next;
-            setState(next);
-          } else if (stateRef.current.rev > 0) {
-            // the room is empty but a timer is already going here: someone else just left (their
+          const room = value && { ...INITIAL_STATE, ...JSON.parse(value.json), rev: value.rev };
+          const mine = stateRef.current;
+          if (room && !(room.justOpened && mine.rev > 0 && !mine.justOpened)) {
+            startPending.current = false;
+            stateRef.current = room;
+            setState(room);
+          } else if (mine.rev > 0) {
+            // the room is empty (or only just opened by someone, see OPENED_MARK) but a timer is already going here: someone else just left (their
             // leaving removes the state, see connect()), or it started before the connection came
             // up — make it the room's timer
-            const next = { ...stateRef.current, rev: 1 };
+            const roomRev = room ? room.rev : 0;
+            const next = { ...mine, rev: roomRev + 1 };
             stateRef.current = next;
             setState(next);
-            sync.publish(0, next);
+            sync.publish(roomRev, next, startPending.current);
           }
           setSyncProblem(null);
           setSyncStatus("synced");
