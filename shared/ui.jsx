@@ -470,10 +470,11 @@ const THEME_OPTIONS = [
 // Cancel, Escape or a click on the veil around the popup puts everything back. A native modal <dialog>: the browser makes the
 // page behind it inert, closes it on Escape and gives focus back to the gear. As in the other
 // popups, focus starts on the popup itself, where Enter runs Apply.
-function Settings({ inert }) {
+function Settings({ inert, activity = false }) {
   const ref = useRef(null);
   const titleId = useId();
   const hintId = useId();
+  const noteId = useId();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const dialog = ref.current;
@@ -506,7 +507,7 @@ function Settings({ inert }) {
         ref={ref}
         tabIndex={-1}
         aria-labelledby={titleId}
-        aria-describedby={hintId}
+        aria-describedby={activity ? `${noteId} ${hintId}` : hintId}
         onClose={() => setOpen(false)}
         onClick={(e) => {
           // a click on the veil lands on the dialog element itself, outside its box
@@ -516,14 +517,14 @@ function Settings({ inert }) {
         }}
         className="w-[calc(100%-3rem)] max-w-[26rem] max-h-[calc(100%-3rem)] m-auto p-0 bg-page text-primary rounded-2xl border border-subtle shadow-xl focus:outline-none"
       >
-        {open && <SettingsForm dialogRef={ref} titleId={titleId} hintId={hintId} onClose={() => setOpen(false)} />}
+        {open && <SettingsForm dialogRef={ref} titleId={titleId} hintId={hintId} noteId={activity ? noteId : null} onClose={() => setOpen(false)} />}
       </dialog>
     </>
   );
 }
 
 // The popup's contents. Mounted each time it opens, so the choices start from the current settings.
-function SettingsForm({ dialogRef, titleId, hintId, onClose }) {
+function SettingsForm({ dialogRef, titleId, hintId, noteId, onClose }) {
   const { themeChoice, MODE_COLORS: modeColors } = window.DESIGN_TOKENS;
   const [lang, setLang] = useState(() => window.I18N?.lang() ?? "en");
   const [theme, setTheme] = useState(() => themeChoice.get());
@@ -575,7 +576,11 @@ function SettingsForm({ dialogRef, titleId, hintId, onClose }) {
 
   return (
     <div className="p-6 flex flex-col gap-6">
-      <h2 id={titleId} className="type-heading text-primary">{tr("Settings")}</h2>
+      <div>
+        <h2 id={titleId} className="type-heading text-primary">{tr("Settings")}</h2>
+        {/* in the Activity the timer is shared, the settings aren't */}
+        {noteId && <p id={noteId} className="type-body text-secondary mt-3">{tr("These settings are only for you. Other participants keep their own language and theme.")}</p>}
+      </div>
       <p id={hintId} hidden>{tr("Press Enter to apply the settings, or Escape to cancel.")}</p>
       {window.I18N && <RadioGroup label="Language" options={langOptions} value={lang} onChange={chooseLang} />}
       <RadioGroup label="Theme" options={THEME_OPTIONS} value={theme} onChange={chooseTheme} />

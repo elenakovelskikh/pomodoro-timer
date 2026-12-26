@@ -40,11 +40,15 @@ export function SettingsButton({ onClick, inline = false }) {
   );
 }
 
-export function SettingsPanel({ lang = "en", onLangChange = () => {}, theme = "system", onThemeChange = () => {}, onCancel = () => {}, onApply = () => {} }) {
+export function SettingsPanel({ lang = "en", onLangChange = () => {}, theme = "system", onThemeChange = () => {}, onCancel = () => {}, onApply = () => {}, activity = false }) {
   const titleId = useId();
   return (
     <div role="dialog" aria-labelledby={titleId} className="w-[calc(100vw-3rem)] max-w-[26rem] bg-page rounded-2xl border border-subtle shadow-xl p-6 flex flex-col gap-6">
-      <h2 id={titleId} className="type-heading text-primary">Settings</h2>
+      <div>
+        <h2 id={titleId} className="type-heading text-primary">Settings</h2>
+        {/* in the Activity the timer is shared, the settings aren't */}
+        {activity && <p className="type-body text-secondary mt-3">These settings are only for you. Other participants keep their own language and theme.</p>}
+      </div>
       <RadioGroup label="Language" options={LANG_OPTIONS} value={lang} onChange={onLangChange} />
       <RadioGroup label="Theme" options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
       <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
