@@ -25,17 +25,17 @@ export const MODES = {
   longBreak: { label: "Long break", minutes: LONG_BREAK_MIN, ...MODE_COLORS.longBreak, emoji: "🌴" },
 };
 
-// Retro page. Left: the meeting's Pomodoro (focus colors, its own name and emoji). Right: the
-// speaker (5 min) or commentator (2 min) timer in the long break's teal; past zero it shows 00:00.
+// Retro timers. Left: the speaker (5 min) or commentator (2 min) timer in the long break's teal;
+// past zero it shows 00:00. Right: the meeting's Pomodoro (focus colors, its own name and emoji).
 export const SPEAKER_PRESETS = [2, 5];
-export const roleFor = (minutes) => (minutes === 2 ? "commentator" : "speaker");
 export const RETRO_MODES = {
-  meeting: { label: "Meeting", ...MODE_COLORS.focus, emoji: ["🌞", "🌧️", "🌈"] },
-  speaker: { label: "Speaker", ...MODE_COLORS.longBreak, emoji: "🎤" },
-  commentator: { label: "Commentator", ...MODE_COLORS.longBreak, emoji: "💬" },
+  meeting: { label: "Meeting", minutes: FOCUS_MIN, ...MODE_COLORS.focus, emoji: ["🌞", "🌧️", "🌈"] },
+  break: { label: "Break", minutes: BREAK_MIN, ...MODE_COLORS.break, emoji: ["☕"] },
+  speaker: { label: "Speaker", minutes: 5, ...MODE_COLORS.longBreak, emoji: ["🎤"] },
+  commentator: { label: "Commentator", minutes: 2, ...MODE_COLORS.longBreak, emoji: ["💬"] },
 };
 // every mode a button or ring can be colored with
-export const ALL_MODES = { ...MODES, ...RETRO_MODES };
+export const ALL_MODES = { ...RETRO_MODES, ...MODES };
 
 export function formatTime(s) {
   const m = Math.floor(s / 60).toString().padStart(2, "0");

@@ -12,6 +12,8 @@ An automatic Pomodoro timer for study and coworking. Press Start once: focus rou
 - An optional longer break after every fourth round
 - A set number of rounds, or no limit
 - A log of the session with start and end times
+- Light and dark theme
+- English, Russian and German
 - Free, no account, only your settings are saved in your browser
 
 ## Discord Activity
