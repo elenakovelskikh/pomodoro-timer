@@ -133,15 +133,16 @@ let db = null;
 // Usage counts: per day (Berlin time, the same for every participant), just numbers under
 // stats/<YYYY-MM-DD>, with no room ID and nothing about who opened it; see privacy.html:
 // - opens: times the Activity was opened (once per page load)
-// - sessions: opens that found a room nobody was in yet, i.e. started a new session
+// - sessions: opens that found a room nobody was in yet, plus every further session started in the
+//   same room (Start after "Set up new session"), counted once by the write that started it
 // - rounds: focus rounds completed, counted once per room by whoever's write ended them
 //   (rounds ÷ sessions = average rounds per session)
 // - opensWithRound: opens during which at least one focus round ended (once per page load)
 //   (1 − opensWithRound ÷ opens = share of opens closed before a round was finished)
 // - sessionsWithRound: sessions whose first focus round ended (the round count went from 0 to 1+),
 //   counted once by the write that ended it (1 − sessionsWithRound ÷ sessions = share of sessions
-//   without a finished round). "Set up new session" starts the count from 0 again in the same
-//   room, so its first round counts too, while sessions only counts new rooms.
+//   without a finished round). "Set up new session" starts the round count from 0 again in the
+//   same room, so its first round counts too, like the session itself.
 // A refused or failed write (e.g. the database rules don't allow a field yet) is only logged and
 // doesn't affect the timer.
 let countUsage = false; // opens/sessions still to be counted for this page load
@@ -166,10 +167,11 @@ function recordUsage(stateRef) {
     .then((snap) => countStats(snap.exists() ? { opens: 1 } : { opens: 1, sessions: 1 }))
     .catch((err) => console.warn("Usage count not recorded:", err));
 }
-// completedCycles of a stored room value ({ rev, json }), 0 for none
-const cyclesOf = (value) => {
-  try { return (value && JSON.parse(value.json).completedCycles) || 0; } catch (err) { return 0; }
+// The session in a stored room value ({ rev, json }), {} for none
+const sessionOf = (value) => {
+  try { return (value && JSON.parse(value.json)) || {}; } catch (err) { return {}; }
 };
+const cyclesOf = (value) => sessionOf(value).completedCycles || 0;
 
 // Loads Firebase and opens the room. Kept while it works; after a failure the next call starts over
 // (only the scripts that didn't load are fetched again).
@@ -237,10 +239,10 @@ function connect(roomId) {
       // and subscribe() delivers the state that got there first.
       publish(baseRev, next) {
         const value = { rev: next.rev, json: JSON.stringify(next) };
-        let before = null; // the room's round count before this write; null: the room was empty
+        let before = null; // the room's session before this write; null: the room was empty
         stateRef
           .transaction((cur) => {
-            before = cur ? cyclesOf(cur) : null;
+            before = cur ? sessionOf(cur) : null;
             return (cur ? cur.rev : 0) === baseRev ? value : undefined;
           })
           .then(({ committed }) => {
@@ -248,8 +250,11 @@ function connect(roomId) {
             // A write into an empty room only puts back a timer that was already going (someone
             // just left, see below in the component), so its rounds aren't counted again.
             if (!committed || before === null) return;
-            const added = (next.completedCycles || 0) - before;
-            if (added > 0) countStats(before === 0 ? { rounds: added, sessionsWithRound: 1 } : { rounds: added });
+            const cyclesBefore = before.completedCycles || 0;
+            const added = (next.completedCycles || 0) - cyclesBefore;
+            if (added > 0) countStats(cyclesBefore === 0 ? { rounds: added, sessionsWithRound: 1 } : { rounds: added });
+            // sessions: a further one in the same room; the first was counted when the room was opened
+            if (before.followsSession && !before.setupComplete && next.setupComplete) countStats({ sessions: 1 });
           })
           .catch((err) => console.error("Sync write failed:", err));
       },
@@ -348,6 +353,7 @@ const INITIAL_STATE = {
   longBreakMinutes: 30,
   roundsLimit: null, // null = unlimited (default), number = limit
   setupComplete: false,
+  followsSession: false, // set up with "Set up new session", after another one in this room (for the usage counts)
   sessionComplete: false,
   endedEarly: false, // the session was ended with "End session" rather than by reaching the round limit
   completionHeading: "Great job!",
@@ -532,7 +538,7 @@ function reduce(s, action, now) {
     case "newSession":
       // back to the setup popup with a clean slate, for everyone
       if (!s.sessionComplete) return s;
-      return { ...INITIAL_STATE, rev: s.rev };
+      return { ...INITIAL_STATE, rev: s.rev, followsSession: true };
     case "finishTransition":
       // the sound has finished — start what was lined up
       if (!s.isTransitioning || !s.next) return s;
