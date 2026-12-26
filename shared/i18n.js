@@ -98,6 +98,7 @@
       "Try again": "Повторить",
       // settings
       "Settings": "Настройки",
+      "These settings are only for you. Other participants keep their own language and theme.": "Эти настройки только для вас. У других участников останутся свои язык и тема.",
       "Language": "Язык",
       "Theme": "Тема",
       "System": "Как в системе",
@@ -225,6 +226,7 @@
       "Reconnecting…": "Verbinde neu…",
       "Try again": "Erneut versuchen",
       "Settings": "Einstellungen",
+      "These settings are only for you. Other participants keep their own language and theme.": "Diese Einstellungen gelten nur für dich. Die anderen behalten ihre eigene Sprache und ihr eigenes Theme.",
       "Language": "Sprache",
       "Theme": "Theme",
       "System": "System",
