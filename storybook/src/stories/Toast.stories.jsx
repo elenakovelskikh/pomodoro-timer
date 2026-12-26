@@ -9,8 +9,8 @@ export default {
     text: { control: "text", description: "The message", table: { type: { summary: "string" } } },
     inline: { control: false, description: "Show in place instead of fixed at the bottom (preview only)", table: { type: { summary: "boolean" } } },
   },
-  args: { text: "Alerts off", inline: true },
+  args: { text: "Sound alerts off", inline: true },
 };
 
-export const Site = { args: { text: "Alerts off" }, parameters: { docs: { description: { story: "On the site: Alerts off / Alerts on." } } } };
-export const Activity = { args: { text: "Alerts off (only for you)" }, parameters: { docs: { description: { story: "In the Discord Activity, where the setting is personal and doesn't mute the others." } } } };
+export const Site = { args: { text: "Sound alerts off" }, parameters: { docs: { description: { story: "On the site: Sound alerts off / Sound alerts on." } } } };
+export const Activity = { args: { text: "Sound alerts off (only for you)" }, parameters: { docs: { description: { story: "In the Discord Activity, where the setting is personal and doesn't mute the others." } } } };

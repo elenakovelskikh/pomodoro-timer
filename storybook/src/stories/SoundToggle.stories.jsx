@@ -9,7 +9,7 @@ export default {
     docs: {
       description: {
         component:
-          "Mutes the end-of-round alerts on this device only; in the Discord Activity it isn't shared with the room. Sits in the page's top right corner. A press draws the slash in (250 ms, retracts when unmuting), rocks the speaker and ripples the waves (380 ms), plays a short sound (a dull knock when muting, two notes when unmuting; not in Storybook) and shows a toast. Click to try.",
+          "Mutes the end-of-round alerts on this device only; in the Discord Activity it isn't shared with the room. Sits in the page's top right corner, to the left of the Settings gear. A press draws the slash in (250 ms, retracts when unmuting), rocks the speaker and ripples the waves (380 ms), plays a short sound (a dull knock when muting, two notes when unmuting; not in Storybook) and shows a toast. Click to try.",
       },
     },
   },
@@ -25,6 +25,6 @@ export default {
   args: { muted: false, activity: false, inline: true },
 };
 
-export const AlertsOn = { name: "Alerts on" };
-export const AlertsOff = { name: "Alerts off", args: { muted: true } };
+export const AlertsOn = { name: "Sound alerts on" };
+export const AlertsOff = { name: "Sound alerts off", args: { muted: true } };
 export const InTheActivity = { name: "In the Activity", args: { activity: true } };

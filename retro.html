@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-themed>
 <head>
 <meta charset="UTF-8" />
 <title>Violet Tomato – Retro timers</title>
@@ -186,6 +186,12 @@ async function openDisplayWindow() {
   // the page's styles (Tailwind writes them into <style> tags here)
   document.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => doc.head.appendChild(n.cloneNode(true)));
   doc.body.className = "bg-page";
+  // light or dark like this page, also when the device switches while the window is open
+  const syncTheme = () => { doc.documentElement.dataset.theme = document.documentElement.dataset.theme; };
+  syncTheme();
+  const themeObserver = new MutationObserver(syncTheme);
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  win.addEventListener("pagehide", () => themeObserver.disconnect());
   doc.body.style.cssText = "margin:0;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden";
   const stage = doc.createElement("div");
   stage.style.cssText = "display:flex;flex-shrink:0;align-items:flex-start;gap:48px;transform-origin:center";
@@ -246,7 +252,7 @@ function useWakeLock(active) {
 // moving tip shows only while there's time left.
 function Ring({ mode, progress, showTip, pulse = false, children }) {
   const uid = useId().replace(/:/g, "");
-  const { arc, shadow } = MODES[mode];
+  const { arc, ringTip } = MODES[mode];
   const radius = 120;
   const circumference = 2 * Math.PI * radius;
   const tipDeg = (1 - progress) * 360;
@@ -260,9 +266,9 @@ function Ring({ mode, progress, showTip, pulse = false, children }) {
       <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-hidden="true" focusable="false">
         <defs>
           <radialGradient id={`tip-${uid}`}>
-            <stop offset="0%" stopColor={shadow} stopOpacity="0.25" />
-            <stop offset="45%" stopColor={shadow} stopOpacity="0.07" />
-            <stop offset="100%" stopColor={shadow} stopOpacity="0" />
+            <stop offset="0%" stopColor={ringTip} stopOpacity="0.4" />
+            <stop offset="45%" stopColor={ringTip} stopOpacity="0.11" />
+            <stop offset="100%" stopColor={ringTip} stopOpacity="0" />
           </radialGradient>
           <clipPath id={`band-${uid}`}>
             <path clipRule="evenodd"
@@ -330,7 +336,7 @@ function TimerFace({ mode, label, slot, children }) {
 function TimerColumn({ mode, label, className = "", children }) {
   return (
     <section aria-label={label} className={`w-72 flex flex-col items-center ${className}`}
-      style={{ "--mode-accent": MODES[mode].accent, "--mode-accent-hover": MODES[mode].accentHover }}>
+      style={{ "--mode-text": MODES[mode].text, "--mode-accent": MODES[mode].accent, "--mode-accent-hover": MODES[mode].accentHover }}>
       {children}
     </section>
   );
@@ -359,7 +365,7 @@ function Dialog({ title, description, confirmLabel, onConfirm, onCancel }) {
             <h2 id={titleId} className="type-heading text-primary">{title}</h2>
             <p id={descriptionId} className="type-body text-secondary mt-3">{description}</p>
           </div>
-          <div className="w-full flex flex-wrap-reverse gap-2">
+          <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
             <button onClick={onCancel}
               className="grow h-11 px-6 rounded-xl bg-button-secondary type-button text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover whitespace-nowrap">
               Cancel

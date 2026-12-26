@@ -8,11 +8,11 @@ import { Button } from "./Button";
 // enterHint is read by screen readers to tell about it.
 //
 // buttons="confirm" is for "Are you sure…?" popups (End session, Set up new session): not going
-// ahead is the safe choice, so the primary button is Cancel and comes first. While both fit on one
-// line (a row of 20.75rem or more) each is as wide as its text, primary on the left edge and
-// secondary on the right; narrower, they stack at full width with the primary on top. The basis
-// is huge and positive below that width (one button per line, capped at full width) and negative,
-// so ignored, above it.
+// ahead is the safe choice, so the primary button is Cancel and comes first.
+//
+// The buttons sit 2.5rem below the content (its other gaps are 1.5rem).
+// Two buttons fill the row: the secondary hugs its label and the primary takes the rest (grow
+// 1 : 999) while both labels fit on one line; once they don't, they stack at full width with the primary on top.
 export function Popup({ title, description, enterHint, children, primaryLabel = "Button", onPrimary, secondaryLabel, onSecondary, buttons = "default", inline = false }) {
   const titleId = useId();
   const descriptionId = useId();
@@ -41,20 +41,18 @@ export function Popup({ title, description, enterHint, children, primaryLabel = 
       )}
       {children}
       {secondaryLabel && buttons === "confirm" ? (
-        <div className="w-full flex flex-wrap justify-between gap-2">
-          <div className="max-w-full basis-[calc((20.75rem_-_100%)*999)]"><Button variant="primary" onClick={onPrimary}>{primaryLabel}</Button></div>
-          <div className="max-w-full basis-[calc((20.75rem_-_100%)*999)]"><Button variant="secondary" onClick={onSecondary}>{secondaryLabel}</Button></div>
+        <div className="w-full mt-4 flex flex-wrap gap-2">
+          <div className="grow-[999]"><Button variant="primary" onClick={onPrimary}>{primaryLabel}</Button></div>
+          <div className="grow"><Button variant="secondary" onClick={onSecondary}>{secondaryLabel}</Button></div>
         </div>
       ) : secondaryLabel ? (
-        // One row (secondary hugging its label, primary taking the rest) while both labels fit on
-        // one line; once they don't, the primary wraps onto its own line and wrap-reverse puts it
-        // above the secondary, both full width. The 1 : 999 grow ratio keeps the secondary hugging.
-        <div className="w-full flex flex-wrap-reverse gap-2">
+        // wrap-reverse puts the primary above the secondary when they stack
+        <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
           <div className="grow"><Button variant="secondary" onClick={onSecondary}>{secondaryLabel}</Button></div>
           <div className="grow-[999]"><Button variant="primary" onClick={onPrimary}>{primaryLabel}</Button></div>
         </div>
       ) : (
-        <Button variant="primary" onClick={onPrimary}>{primaryLabel}</Button>
+        <div className="w-full mt-4"><Button variant="primary" onClick={onPrimary}>{primaryLabel}</Button></div>
       )}
     </div>
   );

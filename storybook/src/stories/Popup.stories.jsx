@@ -25,7 +25,7 @@ export const Default = {
     onPrimary: action("primary", "Primary button click"),
     secondaryLabel: { control: "text", description: "Secondary button text (optional)", table: { type: { summary: "string" } } },
     onSecondary: action("secondary", "Secondary button click"),
-    buttons: { control: "inline-radio", options: ["default", "confirm"], description: "default: secondary on the left hugging its text, primary taking the rest; confirm: primary (Cancel) left, secondary right, both as wide as their text", table: { type: { summary: '"default" | "confirm"' }, defaultValue: { summary: '"default"' } } },
+    buttons: { control: "inline-radio", options: ["default", "confirm"], description: "default: secondary left, primary right; confirm: primary (Cancel) left, secondary right. Either way the secondary hugs its text and the primary takes the rest of the row", table: { type: { summary: '"default" | "confirm"' }, defaultValue: { summary: '"default"' } } },
     inline: { control: false, description: "Show without the backdrop (preview only)", table: { type: { summary: "boolean" } } },
     rounds: { table: { disable: true } },
   },

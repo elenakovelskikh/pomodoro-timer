@@ -1,5 +1,5 @@
 import React from "react";
-import { THEME } from "../tokens";
+import { THEME, THEMES } from "../tokens";
 import { Swatch, Section, Page, primitiveName, PAGE_PARAMETERS } from "./foundations";
 
 // The page is built from design-tokens.js, so every token shows up here by itself. What it's for
@@ -8,10 +8,12 @@ import { Swatch, Section, Page, primitiveName, PAGE_PARAMETERS } from "./foundat
 // -hover) sit next to their default instead of having their own row.
 const DESCRIPTIONS = {
   "text-primary": ["Content", "Main text"],
-  "text-secondary": ["Content", "Secondary text"],
-  "text-muted": ["Content", "Least important text"],
+  "text-secondary": ["Content", "Secondary text, footer"],
   "text-label": ["Content", "Control labels"],
-  "text-mode": ["Content", "Mode label"],
+  "text-mode": ["Content", "Mode label, in the current mode's color"],
+  "text-mode-focus": ["Content", "Mode label in Focus"],
+  "text-mode-break": ["Content", "Mode label in Break"],
+  "text-mode-long-break": ["Content", "Mode label in Long break"],
   "text-button-primary": ["Clickable elements", "Primary button, Start and Resume"],
   "text-button-secondary": ["Clickable elements", "Secondary buttons"],
   "text-button-tertiary": ["Clickable elements", "Tertiary buttons and radio options"],
@@ -29,6 +31,9 @@ const DESCRIPTIONS = {
   "ring-radio": ["", "Radio option"],
   "ring-radio-selected": ["", "Selected radio option"],
   "stroke-ring-track": ["", "Timer ring track"],
+  "stroke-ring-arc-focus": ["Progress arc", "Focus"],
+  "stroke-ring-arc-break": ["Progress arc", "Break"],
+  "stroke-ring-arc-long-break": ["Progress arc", "Long break"],
 };
 
 // THEME keys → class prefix and section. Tailwind's own keys that hold no tokens are skipped.
@@ -61,7 +66,9 @@ function buildGroups() {
       let subgroup = group.subgroups.find((sg) => sg.title === sub);
       if (!subgroup) group.subgroups.push((subgroup = { title: sub, rows: [] }));
       const hoverValue = values[`${name}-hover`];
-      subgroup.rows.push([[token, value, note], hoverValue !== undefined ? [`${token}-hover`, hoverValue, "On hover"] : null].filter(Boolean));
+      // the value in each theme (mode tokens have none: they take the current mode's color)
+      const themed = (n) => (THEMES.light[key]?.[n] !== undefined ? { light: THEMES.light[key][n], dark: THEMES.dark[key][n] } : null);
+      subgroup.rows.push([[token, value, note, themed(name)], hoverValue !== undefined ? [`${token}-hover`, hoverValue, "On hover", themed(`${name}-hover`)] : null].filter(Boolean));
     });
     // keep the order of DESCRIPTIONS (rows and subgroups); undescribed tokens go last
     const rank = (token) => { const i = ORDER.indexOf(token); return i < 0 ? ORDER.length : i; };
@@ -72,24 +79,26 @@ function buildGroups() {
 }
 const groups = buildGroups();
 
-const ref = (value) =>
-  value === "var(--mode-accent)" ? "→ accent of the current mode"
+const one = (value) => (primitiveName(value) ? `${primitiveName(value)} · ${value}` : value);
+const ref = (value, themed) =>
+  value === "var(--mode-text, var(--mode-accent))" ? "→ text-mode-* of the current mode"
+  : value === "var(--mode-accent)" ? "→ accent of the current mode"
   : value === "var(--mode-accent-hover)" ? "→ accentHover of the current mode"
-  : primitiveName(value) ? `→ ${primitiveName(value)} · ${value}` : value;
+  : themed ? `light → ${one(themed.light)}\ndark → ${one(themed.dark)}` : one(value);
 
 // Phones: one column, each hover state right under its default. Wider: default | hover.
 const Rows = ({ rows }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4">
     {rows.flatMap((row, i) => [
-      <Swatch key={`${i}a`} name={row[0][0]} value={row[0][1]} sub={ref(row[0][1])} note={row[0][2]} />,
-      row[1] ? <Swatch key={`${i}b`} name={row[1][0]} value={row[1][1]} sub={ref(row[1][1])} note={row[1][2]} /> : <div key={`${i}b`} className="hidden sm:block" />,
+      <Swatch key={`${i}a`} name={row[0][0]} value={row[0][1]} sub={ref(row[0][1], row[0][3])} note={row[0][2]} themed={row[0][3]} />,
+      row[1] ? <Swatch key={`${i}b`} name={row[1][0]} value={row[1][1]} sub={ref(row[1][1], row[1][3])} note={row[1][2]} themed={row[1][3]} /> : <div key={`${i}b`} className="hidden sm:block" />,
     ])}
   </div>
 );
 
 function Tokens() {
   return (
-    <Page title="Tokens" intro="What each color is for. Each token is a class whose value comes from the palette; mode tokens take the color of the current mode (see Modes).">
+    <Page title="Tokens" intro="What each color is for. Each token is a class with a value from the palette in the light theme and another in the dark one (the dark theme is a draft); mode tokens take the color of the current mode in both (see Modes). Each swatch shows both: light on the left, dark on the right.">
       {groups.map((g) => (
         <Section key={g.title} title={g.title}>
           {g.subgroups.map((sg, i) => (

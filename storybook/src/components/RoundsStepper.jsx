@@ -12,18 +12,19 @@ export function RoundsStepper({ label = "Label", value = null, onChange = () => 
   // Neither button is ever disabled.
   const fewer = () => onChange(noLimit ? 16 : value === 1 ? null : value - 1);
   const more = () => onChange(noLimit ? 1 : value === 16 ? null : value + 1);
+  // the buttons sit inside the 1px frame, so their corners are 1px tighter than its rounded-xl
   const step =
     "w-11 h-11 flex items-center justify-center bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover";
   return (
     <div role="group" aria-labelledby={labelId} className="w-full flex flex-col items-start gap-2">
       <div id={labelId} className="type-control text-label">{label}</div>
       <div className="flex items-stretch rounded-xl border border-subtle">
-        <Tooltip text="Fewer rounds">
-          <button type="button" aria-label="Fewer rounds" onClick={fewer} className={`${step} rounded-l-xl`}>
+        <Tooltip text="Remove a round" hideOnPress>
+          <button type="button" aria-label="Remove a round" onClick={fewer} className={`${step} rounded-l-[calc(0.75rem-1px)]`}>
             <MinusIcon size={20} />
           </button>
         </Tooltip>
-        <span className="w-24 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
+        <span className="w-28 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
           <span className="flex items-baseline gap-1.5 tabular-nums">
             {noLimit ? (
               <>
@@ -38,8 +39,8 @@ export function RoundsStepper({ label = "Label", value = null, onChange = () => 
             )}
           </span>
         </span>
-        <Tooltip text="More rounds">
-          <button type="button" aria-label="More rounds" onClick={more} className={`${step} rounded-r-xl`}>
+        <Tooltip text="Add a round" hideOnPress>
+          <button type="button" aria-label="Add a round" onClick={more} className={`${step} rounded-r-[calc(0.75rem-1px)]`}>
             <PlusIcon size={20} />
           </button>
         </Tooltip>

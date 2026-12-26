@@ -9,25 +9,37 @@
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<script>
+  // the theme picked in the timer's Settings, else the device's (same storage key as design-tokens.js)
+  (function () {
+    var choice = null;
+    try { choice = localStorage.getItem("violet-tomato-theme"); } catch (err) {}
+    var dark = choice === "dark" || (choice !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
 <style>
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #262626; background: #fff; line-height: 1.6; margin: 0; }
+  :root { color-scheme: light; --text: #262626; --text-secondary: #737373; --border: #e5e5e5; --page: #fff; }
+  :root[data-theme="dark"] { color-scheme: dark; --text: #e5e5e5; --text-secondary: #8c8c8c; --border: #404040; --page: #171717; }
+  html { background: var(--page); }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--page); line-height: 1.6; margin: 0; }
   main { max-width: 42rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
   h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 0.25rem; }
   h2 { font-size: 1.125rem; margin: 2rem 0 0.5rem; }
   p, li { font-size: 1rem; }
   ul { padding-left: 1.25rem; }
-  .meta { color: #737373; font-size: 0.875rem; margin: 0 0 2rem; }
+  .meta { color: var(--text-secondary); font-size: 0.875rem; margin: 0 0 2rem; }
   a { color: inherit; text-decoration: underline; }
-  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e5e5e5; color: #737373; font-size: 0.875rem; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 0.875rem; }
 </style>
 </head>
 <body>
 <main>
 <h1>Privacy Policy</h1>
-<p class="meta">Violet Tomato · Last updated: December 3, 2026</p>
+<p class="meta">Violet Tomato · Last updated: December 26, 2026</p>
 
-<p>The timer runs entirely in your browser. Nothing you do in it is sent anywhere; only your sound setting (on or off)
-is remembered in your browser's storage. There are no accounts and no cookies.</p>
+<p>The timer runs entirely in your browser. Nothing you do in it is sent anywhere; only your settings (sound, language
+and theme) are remembered in your browser's storage. There are no accounts and no cookies.</p>
 
 <h2>What is processed when you visit</h2>
 <p>The website is hosted on GitHub Pages (GitHub, Inc., USA), which receives your IP address and standard request data

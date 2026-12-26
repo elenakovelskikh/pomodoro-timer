@@ -9,10 +9,10 @@ An automatic Pomodoro timer for study and coworking. Press Start once: focus rou
 ## Features
 
 - 25-minute focus rounds and 5-minute breaks that start automatically
-- An optional longer break after every 4th round
+- An optional longer break after every fourth round
 - A set number of rounds, or no limit
 - A log of the session with start and end times
-- Free, no account, nothing saved
+- Free, no account, only your settings are saved in your browser
 
 ## Discord Activity
 

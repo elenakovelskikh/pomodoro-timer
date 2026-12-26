@@ -8,3 +8,7 @@
     div:has(> .docblock-argstable) { overflow-x: auto; }
   }
 </style>
+<style>
+  /* Dark theme (toolbar): the story previews on docs pages take the page color too */
+  :root[data-theme="dark"] .docs-story { background-color: var(--bg-page); }
+</style>
