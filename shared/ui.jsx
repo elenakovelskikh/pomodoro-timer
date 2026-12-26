@@ -1,4 +1,5 @@
-// Shared by the website (index.html) and the Discord Activity (discord/index.html): constants,
+// Shared by the website (index.html), the Discord Activity (discord/index.html) and the Retro timers
+// (discord-retro/index.html, retro.html): constants,
 // sounds, icons and the UI pieces both screens use. Loaded as a text/babel script before each
 // page's own script; Babel's preset turns these top-level declarations into globals the page
 // script then uses. Each page keeps its own modes and session logic.
@@ -9,7 +10,7 @@
 const { useState, useEffect, useRef, useCallback, useId } = React;
 
 // Translation (see shared/i18n.js): tr("Start") is the text in the page's language. A page that
-// doesn't load i18n.js (the Retro pages) stays English. useLang() re-renders a component (the
+// doesn't load i18n.js stays English. useLang() re-renders a component (the
 // page's root is enough) when the language is switched in Settings.
 const tr = window.I18N ? window.I18N.tr : (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text);
 function useLang() {

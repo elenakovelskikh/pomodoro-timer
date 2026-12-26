@@ -9,14 +9,14 @@ export default {
     docs: {
       description: {
         component:
-          "The gear in the page's top right corner (site and timer Activity; the Retro pages don't have it) opens this popup: language and theme for this device only (the sound has its own button, SoundToggle). Language starts as the browser's (English, Russian or German, else English), theme as the device's (System). Both are remembered in the browser and, in the Activity, not shared with the room; there a description under the title says so. A choice is seen at once; Apply keeps it, and Cancel, Escape or a click on the veil puts everything back. In the app the popup is a native modal dialog, and focus goes back to the gear when it closes. The texts are shown in English here; in the app they follow the chosen language. Switching the theme here doesn't change Storybook: use the Theme button in the toolbar.",
+          "The gear in the page's top right corner (site, timer Activity and the Retro timers) opens this popup: language and theme for this device only (the sound has its own button, SoundToggle). Language starts as the browser's (English, Russian or German, else English), theme as the device's (System). Both are remembered in the browser and, in the Activity, not shared with the room; there a description under the title says so. A choice is seen at once; Apply keeps it, and Cancel, Escape or a click on the veil puts everything back. In the app the popup is a native modal dialog, and focus goes back to the gear when it closes. The texts are shown in English here; in the app they follow the chosen language. Switching the theme here doesn't change Storybook: use the Theme button in the toolbar.",
       },
     },
   },
   argTypes: {
     lang: { control: "inline-radio", options: ["en", "ru", "de"], description: "Language", table: { type: { summary: '"en" | "ru" | "de"' } } },
     theme: { control: "inline-radio", options: ["system", "light", "dark"], description: "Theme", table: { type: { summary: '"system" | "light" | "dark"' } } },
-    activity: { control: "boolean", description: "In the timer Activity: the description that says the settings are personal" },
+    activity: { control: "boolean", description: "In the Activities: the description that says the settings are personal" },
   },
   args: { lang: "en", theme: "system", activity: false },
   render: (args) => {
