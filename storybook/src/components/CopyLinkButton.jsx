@@ -2,8 +2,8 @@ import React from "react";
 import { Tooltip } from "./Tooltip";
 import { LinkIcon } from "./Icons";
 
-// Only in the timer Activity, to the left of the sound button. Copies the Activity's link for sending
-// to friends; a toast says "Link copied" (or "Couldn't copy the link"). Tertiary button colors, no
+// Only in the timer Activity, to the left of the sound button. Copies the address of the Activity's
+// page in Discord's app directory for sending to friends; a toast says "Link copied" (or "Couldn't copy the link"). Tertiary button colors, no
 // background, like its neighbors.
 // Pure view: `inline` renders it in normal flow instead of the corner (Storybook).
 export function CopyLinkButton({ onClick, inline = false }) {

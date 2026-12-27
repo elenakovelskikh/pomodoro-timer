@@ -488,9 +488,9 @@ async function copyText(text) {
   }
 }
 
-// Copy link, only in the Discord Activity, to the left of the sound button: copies the Activity's
-// link to send to friends, and a toast confirms it. The link opens the Activity, not necessarily the
-// room it was copied in. Discord's own share window (shareLink) isn't an option: it only opens for
+// Copy link, only in the Discord Activity, to the left of the sound button: copies the
+// address of the Activity's page in Discord's app directory (Launch and Add are there) to send to
+// friends, and a toast confirms it. It isn't an invitation to the current room. Discord's own share window (shareLink) isn't an option: it only opens for
 // apps where people sign in with Discord, which takes a server.
 function CopyLinkButton({ href, inert }) {
   const [result, setResult] = useState({ presses: 0, copied: false });

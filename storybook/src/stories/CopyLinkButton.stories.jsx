@@ -13,7 +13,7 @@ export default {
     docs: {
       description: {
         component:
-          "Only in the timer Activity, in the top right corner to the left of the sound button. A press copies the Activity's link (not in Storybook) and shows a toast. The link opens the Activity, not necessarily the room it was copied in.",
+          "Only in the timer Activity, in the top right corner to the left of the sound button. A press copies the address of the Activity's page in Discord's app directory (not in Storybook), where people can launch it or add it, and shows a toast. It isn't an invitation to the current room.",
       },
     },
   },
