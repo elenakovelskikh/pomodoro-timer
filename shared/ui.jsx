@@ -174,6 +174,8 @@ const ChevronDownIcon = (props) => <Icon {...props}><path d="m6 9 6 6 6-6" /></I
 const ChevronUpIcon = (props) => <Icon {...props}><path d="m18 15-6-6-6 6" /></Icon>;
 const MinusIcon = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const PlusIcon = (props) => <Icon {...props}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
+// Lucide "share-2" (three connected dots)
+const ShareIcon = (props) => <Icon {...props}><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></Icon>;
 // Lucide "settings" (a gear)
 const SettingsIcon = (props) => <Icon {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></Icon>;
 const SPEAKER = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z";
@@ -325,6 +327,8 @@ uiStyle.textContent = `
   .safe-top-right { top: calc(0.75rem + var(--sait)); right: calc(0.75rem + var(--sair)); }
   /* the button to the left of the corner one, which is 2.75rem wide */
   .safe-top-right-2 { top: calc(0.75rem + var(--sait)); right: calc(3.5rem + var(--sair)); }
+  /* and the one to the left of that */
+  .safe-top-right-3 { top: calc(0.75rem + var(--sait)); right: calc(6.25rem + var(--sair)); }
   .safe-bottom { bottom: calc(1.5rem + var(--saib)); }
   @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
   .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
@@ -455,6 +459,50 @@ function SoundToggle({ inert, activity = false }) {
         </span>
       </div>
     )}
+    </>
+  );
+}
+
+// Share, only in the Discord Activity, to the left of the sound button: opens Discord's own window,
+// where people pick a friend or a chat to send the Activity's link to (or copy it). The link opens
+// the Activity, not necessarily the room it was sent from. Closing that window without sending is
+// not an error; if Discord can't open it, a toast says so.
+function ShareButton({ inert }) {
+  const [failures, setFailures] = useState(0);
+  const [toastOn, setToastOn] = useState(false);
+  useEffect(() => {
+    if (!failures) return;
+    setToastOn(true);
+    const hide = setTimeout(() => setToastOn(false), 3000);
+    return () => clearTimeout(hide);
+  }, [failures]);
+  const share = async () => {
+    try {
+      await window.discordSdk.commands.shareLink({ message: tr("Let's focus together!") });
+    } catch (err) {
+      console.error("Share window failed:", err);
+      setFailures((n) => n + 1);
+    }
+  };
+  return (
+    <>
+      <Tooltip text={tr("Share")} side="bottom-end" className="absolute safe-top-right-3 z-10" inert={inert}>
+        <button
+          type="button"
+          onClick={share}
+          aria-label={tr("Share")}
+          className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
+        >
+          <ShareIcon size={20} />
+        </button>
+      </Tooltip>
+      {toastOn && (
+        <div className="fixed inset-x-0 safe-bottom z-50 flex justify-center pointer-events-none">
+          <span key={failures} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
+            {tr("Sharing didn't open")}
+          </span>
+        </div>
+      )}
     </>
   );
 }
