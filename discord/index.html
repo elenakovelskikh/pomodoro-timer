@@ -1144,6 +1144,7 @@ function PomodoroTimer() {
           </Dialog>
         )}
         </main>
+        <ShareButton inert={addRoundsModalOpen || newSessionModalOpen} />
         <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <Settings inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
@@ -1379,6 +1380,7 @@ function PomodoroTimer() {
         )}
       </main>
       </div>
+      <ShareButton inert={!setupComplete || endSessionModalOpen} />
       <SoundToggle inert={!setupComplete || endSessionModalOpen} activity />
       <Settings inert={!setupComplete || endSessionModalOpen} activity />
       <About inert={!setupComplete || endSessionModalOpen} activity />

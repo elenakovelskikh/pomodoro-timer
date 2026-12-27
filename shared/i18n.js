@@ -121,6 +121,10 @@
       "No connection to the room.": "Нет связи с комнатой.",
       "Reconnecting…": "Переподключение…",
       "Try again": "Повторить",
+      // share (the Activity)
+      "Share": "Поделиться",
+      "Let's focus together!": "Давайте сфокусируемся вместе!",
+      "Sharing didn't open": "Не удалось открыть окно отправки",
       // settings
       "Settings": "Настройки",
       "These settings are only for you. Other participants keep their own language and theme.": "Эти настройки только для вас. У других участников останутся свои язык и тема.",
@@ -275,6 +279,9 @@
       "No connection to the room.": "Keine Verbindung zum Raum.",
       "Reconnecting…": "Verbinde neu…",
       "Try again": "Erneut versuchen",
+      "Share": "Teilen",
+      "Let's focus together!": "Lass uns zusammen fokussieren!",
+      "Sharing didn't open": "Teilen ließ sich nicht öffnen",
       "Settings": "Einstellungen",
       "These settings are only for you. Other participants keep their own language and theme.": "Diese Einstellungen gelten nur für dich. Die anderen behalten ihre eigene Sprache und ihr eigenes Theme.",
       "Language": "Sprache",
