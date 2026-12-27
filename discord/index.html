@@ -565,6 +565,9 @@ function reduce(s, action, now) {
   }
 }
 
+// what the Copy link button copies; opened, it starts the Activity
+const ACTIVITY_LINK = `https://discord.com/activities/${window.ACTIVITY_CONFIG?.DISCORD_CLIENT_ID}`;
+
 function PomodoroTimer() {
   useLang(); // re-render everything in the new language when it's switched in Settings
   const [state, setState] = useState(INITIAL_STATE);
@@ -1144,7 +1147,7 @@ function PomodoroTimer() {
           </Dialog>
         )}
         </main>
-        <ShareButton inert={addRoundsModalOpen || newSessionModalOpen} />
+        <CopyLinkButton href={ACTIVITY_LINK} inert={addRoundsModalOpen || newSessionModalOpen} />
         <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <Settings inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
@@ -1380,7 +1383,7 @@ function PomodoroTimer() {
         )}
       </main>
       </div>
-      <ShareButton inert={!setupComplete || endSessionModalOpen} />
+      <CopyLinkButton href={ACTIVITY_LINK} inert={!setupComplete || endSessionModalOpen} />
       <SoundToggle inert={!setupComplete || endSessionModalOpen} activity />
       <Settings inert={!setupComplete || endSessionModalOpen} activity />
       <About inert={!setupComplete || endSessionModalOpen} activity />
