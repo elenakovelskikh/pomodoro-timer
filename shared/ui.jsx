@@ -174,8 +174,6 @@ const ChevronDownIcon = (props) => <Icon {...props}><path d="m6 9 6 6 6-6" /></I
 const ChevronUpIcon = (props) => <Icon {...props}><path d="m18 15-6-6-6 6" /></Icon>;
 const MinusIcon = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const PlusIcon = (props) => <Icon {...props}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
-// Lucide "link" (a chain)
-const LinkIcon = (props) => <Icon {...props}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></Icon>;
 // Lucide "settings" (a gear)
 const SettingsIcon = (props) => <Icon {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></Icon>;
 const SPEAKER = "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z";
@@ -327,9 +325,9 @@ uiStyle.textContent = `
   .safe-top-right { top: calc(0.75rem + var(--sait)); right: calc(0.75rem + var(--sair)); }
   /* the button to the left of the corner one, which is 2.75rem wide */
   .safe-top-right-2 { top: calc(0.75rem + var(--sait)); right: calc(3.5rem + var(--sair)); }
-  /* and the one to the left of that */
-  .safe-top-right-3 { top: calc(0.75rem + var(--sait)); right: calc(6.25rem + var(--sair)); }
   .safe-bottom { bottom: calc(1.5rem + var(--saib)); }
+  /* above the footer, for the toast of the link that is in it */
+  .safe-bottom-footer { bottom: calc(5.25rem + var(--saib)); }
   @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
   .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
   @keyframes wave-ripple { 0% { transform: translateX(0); opacity: 1; } 35% { transform: translateX(2px); opacity: 0.4; } 70% { transform: translateX(-0.5px); opacity: 1; } 100% { transform: translateX(0); } }
@@ -488,11 +486,11 @@ async function copyText(text) {
   }
 }
 
-// Copy link, only in the Discord Activity, to the left of the sound button: copies the
-// address of the Activity's page in Discord's app directory (Launch and Add are there) to send to
-// friends, and a toast confirms it. It isn't an invitation to the current room. Discord's own share window (shareLink) isn't an option: it only opens for
-// apps where people sign in with Discord, which takes a server.
-function CopyLinkButton({ href, inert }) {
+// "Copy app link" in the footer, only in the Discord Activity: copies the address of the Activity's page
+// in Discord's app directory (Launch and Add are there) to send to friends, and a toast confirms it.
+// It isn't an invitation to the current room. Discord's own share window (shareLink) isn't an
+// option: it only opens for apps where people sign in with Discord, which takes a server.
+function CopyLinkButton({ href, className }) {
   const [result, setResult] = useState({ presses: 0, copied: false });
   const [toastOn, setToastOn] = useState(false);
   useEffect(() => {
@@ -507,18 +505,11 @@ function CopyLinkButton({ href, inert }) {
   };
   return (
     <>
-      <Tooltip text={tr("Copy link")} side="bottom-end" className="absolute safe-top-right-3 z-10" inert={inert}>
-        <button
-          type="button"
-          onClick={copy}
-          aria-label={tr("Copy link")}
-          className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
-        >
-          <LinkIcon size={20} />
-        </button>
-      </Tooltip>
+      <button type="button" onClick={copy} className={className}>
+        {tr("Copy app link")}
+      </button>
       {toastOn && (
-        <div className="fixed inset-x-0 safe-bottom z-50 flex justify-center pointer-events-none">
+        <div className="fixed inset-x-0 safe-bottom-footer z-50 flex justify-center pointer-events-none">
           <span key={result.presses} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
             {tr(result.copied ? "Link copied" : "Couldn't copy the link")}
           </span>
@@ -680,13 +671,19 @@ function SettingsForm({ dialogRef, titleId, hintId, noteId, onClose }) {
 // the row's padding is trimmed to match, so the footer keeps its height.
 // privacyHref: the page's privacy policy — the site's own relative page; the Activity passes a full
 // address, since inside Discord only full links open (in the browser, through Discord).
-function Credit({ inert, privacyHref = "privacy.html" }) {
+function Credit({ inert, privacyHref = "privacy.html", appHref }) {
   const link = "inline-flex items-center min-h-6 hover:text-label underline";
   return (
     <footer
       inert={inert ? "" : undefined}
-      className="w-full flex items-center justify-center gap-1 py-[0.6875rem] type-caption text-secondary"
+      className="w-full flex items-center justify-center gap-x-2 gap-y-1 max-[480px]:flex-col py-[0.6875rem] type-caption text-secondary"
     >
+      {appHref && (
+        <>
+          <CopyLinkButton href={appHref} className={link} />
+          <span aria-hidden="true" className="max-[480px]:hidden">·</span>
+        </>
+      )}
       <a href={privacyHref} target="_blank" rel="noopener noreferrer" className={link}>
         {tr("Privacy Policy")}<span className="sr-only"> {tr("(opens in a new tab)")}</span>
       </a>

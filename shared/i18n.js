@@ -122,7 +122,7 @@
       "Reconnecting…": "Переподключение…",
       "Try again": "Повторить",
       // copy link (the Activity)
-      "Copy link": "Скопировать ссылку",
+      "Copy app link": "Скопировать ссылку на приложение",
       "Link copied": "Ссылка скопирована",
       "Couldn't copy the link": "Не удалось скопировать ссылку",
       // settings
@@ -279,7 +279,7 @@
       "No connection to the room.": "Keine Verbindung zum Raum.",
       "Reconnecting…": "Verbinde neu…",
       "Try again": "Erneut versuchen",
-      "Copy link": "Link kopieren",
+      "Copy app link": "App-Link kopieren",
       "Link copied": "Link kopiert",
       "Couldn't copy the link": "Link ließ sich nicht kopieren",
       "Settings": "Einstellungen",
