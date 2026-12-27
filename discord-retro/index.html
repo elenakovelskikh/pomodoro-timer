@@ -304,8 +304,9 @@ const RETRO_STATE = {
   minutes: 5,
   spRunMs: 0,
   spSince: null,
+  spStartedAt: null, // when Start was first pressed in this turn, for the log (pauses don't move it)
   stopped: false, // Stop pressed: the turn is over and logged, its final time stays on screen
-  // finished turns: [{ round, turns: [{ role, seconds, limit }] }]
+  // finished turns: [{ round, turns: [{ role, seconds, limit, start, end }] }], start and end in shared-clock time
   log: [],
 };
 
@@ -320,7 +321,7 @@ const spFresh = (s) => s.spSince == null && (s.spRunMs === 0 || s.stopped);
 function logTurn(s, now) {
   const seconds = spElapsed(s, now);
   if (seconds <= 0) return s.log;
-  const turn = { role: roleFor(s.minutes), seconds, limit: s.minutes * 60 };
+  const turn = { role: roleFor(s.minutes), seconds, limit: s.minutes * 60, start: s.spStartedAt ?? now - seconds * 1000, end: now };
   const last = s.log[s.log.length - 1];
   if (last && last.round === s.round) return [...s.log.slice(0, -1), { round: s.round, turns: [...last.turns, turn] }];
   return [...s.log, { round: s.round, turns: [turn] }];
@@ -366,17 +367,17 @@ function retroReduce(s, action, now) {
       return { ...s, breakEndAt: null, pomoMode: "focus", round: s.round + 1, pomoRunMs: 0, pomoSince: s.breakEndAt + BREAK_END_MS };
     case "spToggle":
       if (s.spSince != null) return { ...s, spRunMs: runMs(s.spRunMs, s.spSince, now), spSince: null };
-      if (s.stopped) return { ...s, spRunMs: 0, spSince: now, stopped: false };
+      if (spFresh(s)) return { ...s, spRunMs: 0, spSince: now, spStartedAt: now, stopped: false };
       return { ...s, spSince: now };
     case "spReset":
       // a do-over: not logged
-      return { ...s, spRunMs: 0, spSince: null, stopped: false };
+      return { ...s, spRunMs: 0, spSince: null, spStartedAt: null, stopped: false };
     case "spStop":
       if (spFresh(s)) return s;
       return { ...s, log: logTurn(s, now), spRunMs: runMs(s.spRunMs, s.spSince, now), spSince: null, stopped: true };
     case "spPreset":
       // switching to the next person ends a turn still under way, which goes into the log
-      return { ...s, log: spFresh(s) ? s.log : logTurn(s, now), minutes: action.minutes, spRunMs: 0, spSince: null, stopped: false };
+      return { ...s, log: spFresh(s) ? s.log : logTurn(s, now), minutes: action.minutes, spRunMs: 0, spSince: null, spStartedAt: null, stopped: false };
     default:
       return s;
   }
@@ -648,6 +649,7 @@ function LogToggle({ count, open, onClick }) {
   );
 }
 
+// Like the timer's log: name, then when the turn started and ended.
 function TurnLog({ log }) {
   return (
     <div id="turn-log" className="flex flex-col items-start gap-3 mt-4 text-left">
@@ -657,7 +659,10 @@ function TurnLog({ log }) {
           {turns.map((t, i) => (
             <div key={i} className="flex type-caption text-secondary">
               <span className="inline-block w-24">{tr(RETRO_MODES[t.role].label)}</span>
-              <span className="font-mono">{formatTime(t.seconds)}</span>
+              <span className="font-mono">
+                {/* a turn logged by a page from before the log had start and end times: only its length */}
+                {t.start ? <>{formatClock(new Date(t.start))} – {formatClock(new Date(t.end))}</> : formatTime(t.seconds)}
+              </span>
             </div>
           ))}
         </div>
