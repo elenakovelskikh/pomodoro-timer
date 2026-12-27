@@ -565,7 +565,7 @@ function reduce(s, action, now) {
   }
 }
 
-// what the Copy link button copies: the Activity's page in Discord's app directory, where people can
+// what "Copy app link" copies: the Activity's page in Discord's app directory, where people can
 // launch it or add it to their account or a server
 const ACTIVITY_PAGE = `https://discord.com/discovery/applications/${window.ACTIVITY_CONFIG?.DISCORD_CLIENT_ID}`;
 
@@ -1148,11 +1148,10 @@ function PomodoroTimer() {
           </Dialog>
         )}
         </main>
-        <CopyLinkButton href={ACTIVITY_PAGE} inert={addRoundsModalOpen || newSessionModalOpen} />
         <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <Settings inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
-        <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" />
+        <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} />
       </div>
     );
   }
@@ -1384,11 +1383,10 @@ function PomodoroTimer() {
         )}
       </main>
       </div>
-      <CopyLinkButton href={ACTIVITY_PAGE} inert={!setupComplete || endSessionModalOpen} />
       <SoundToggle inert={!setupComplete || endSessionModalOpen} activity />
       <Settings inert={!setupComplete || endSessionModalOpen} activity />
       <About inert={!setupComplete || endSessionModalOpen} activity />
-      <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" />
+      <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} />
     </div>
   );
 }
