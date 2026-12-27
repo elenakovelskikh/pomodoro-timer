@@ -275,7 +275,7 @@ function TimerColumn({ mode, label, className = "", children }) {
 
 // ---- Turn log ----
 // Finished turns grouped by the meeting round (the meeting timer's "Round N") they happened in.
-// log: [{ round, turns: [{ role, seconds, limit }, …] }, …]
+// log: [{ round, turns: [{ role, seconds, limit, start, end }, …] }, …]
 function addTurn(log, round, turn) {
   const last = log[log.length - 1];
   if (last && last.round === round) return [...log.slice(0, -1), { round, turns: [...last.turns, turn] }];
@@ -296,7 +296,7 @@ function LogToggle({ count, open, onClick }) {
   );
 }
 
-// Like the main log: name, then the time in monospace.
+// Like the main log: name, then when the turn started and ended.
 function TurnLog({ log }) {
   return (
     <div id="turn-log" className="flex flex-col items-start gap-3 mt-4 text-left">
@@ -307,7 +307,7 @@ function TurnLog({ log }) {
             <div key={i} className="flex type-caption text-secondary">
               <span className="inline-block w-24">{tr(MODES[t.role].label)}</span>
               <span className="font-mono">
-                {formatTime(t.seconds)}
+                {formatClock(new Date(t.start))} – {formatClock(new Date(t.end))}
               </span>
             </div>
           ))}
@@ -430,6 +430,7 @@ function SpeakerTimer({ now, onRunningChange, onTurn, displaySlot }) {
   const [clock, setClock] = useState(idleClock);
   // Stop: the turn is over. The final time stays on screen; Start begins a new turn from the top.
   const [stopped, setStopped] = useState(false);
+  const startedAt = useRef(null); // when Start was first pressed in this turn, for the log (pauses don't move it)
   const [pendingPreset, setPendingPreset] = useState(null);
   const role = roleFor(minutes);
   const total = minutes * 60;
@@ -461,8 +462,9 @@ function SpeakerTimer({ now, onRunningChange, onTurn, displaySlot }) {
   function playPause() {
     const t = Date.now();
     if (running) setClock(pauseClock(clock, t));
-    else if (stopped) {
+    else if (fresh) {
       reset();
+      startedAt.current = t;
       setClock(startClock(idleClock(), t));
     } else setClock(startClock(clock, t));
   }
@@ -470,8 +472,9 @@ function SpeakerTimer({ now, onRunningChange, onTurn, displaySlot }) {
   // A turn goes into the log when it ends: with Stop, or when a preset switches to the next person
   // without Stop. Reset throws the turn away (a do-over), so it isn't logged.
   function logTurn() {
-    const seconds = Math.floor(elapsedMs(clock, Date.now()) / 1000);
-    if (seconds > 0) onTurn({ role, seconds, limit: total });
+    const end = Date.now();
+    const seconds = Math.floor(elapsedMs(clock, end) / 1000);
+    if (seconds > 0) onTurn({ role, seconds, limit: total, start: startedAt.current, end });
   }
 
   function stop() {
