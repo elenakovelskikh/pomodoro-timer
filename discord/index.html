@@ -569,6 +569,9 @@ function reduce(s, action, now) {
 // launch it or add it to their account or a server
 const ACTIVITY_PAGE = `https://discord.com/discovery/applications/${window.ACTIVITY_CONFIG?.DISCORD_CLIENT_ID}`;
 
+// the Google form for bugs and ideas ("Request a feature or report a bug" in the footer)
+const FEEDBACK_FORM = "https://forms.gle/XNTwpnQCZFcNyhAj7";
+
 function PomodoroTimer() {
   useLang(); // re-render everything in the new language when it's switched in Settings
   const [state, setState] = useState(INITIAL_STATE);
@@ -1151,7 +1154,7 @@ function PomodoroTimer() {
         <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <Settings inert={addRoundsModalOpen || newSessionModalOpen} activity />
         <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
-        <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} />
+        <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} feedbackHref={FEEDBACK_FORM} />
       </div>
     );
   }
@@ -1386,7 +1389,7 @@ function PomodoroTimer() {
       <SoundToggle inert={!setupComplete || endSessionModalOpen} activity />
       <Settings inert={!setupComplete || endSessionModalOpen} activity />
       <About inert={!setupComplete || endSessionModalOpen} activity />
-      <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} />
+      <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} feedbackHref={FEEDBACK_FORM} />
     </div>
   );
 }

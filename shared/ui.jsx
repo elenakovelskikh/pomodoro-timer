@@ -328,6 +328,7 @@ uiStyle.textContent = `
   .safe-bottom { bottom: calc(1.5rem + var(--saib)); }
   /* above the footer, for the toast of the link that is in it */
   .safe-bottom-footer { bottom: calc(5.25rem + var(--saib)); }
+  @media (max-width: 700px) { .safe-bottom-footer { bottom: calc(7rem + var(--saib)); } } /* three links, one above the other */
   @keyframes speaker-wiggle { 0% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 85% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
   .speaker-wiggle { animation: speaker-wiggle 380ms ease-out; transform-box: fill-box; transform-origin: 30% 50%; }
   @keyframes wave-ripple { 0% { transform: translateX(0); opacity: 1; } 35% { transform: translateX(2px); opacity: 0.4; } 70% { transform: translateX(-0.5px); opacity: 1; } 100% { transform: translateX(0); } }
@@ -667,21 +668,31 @@ function SettingsForm({ dialogRef, titleId, hintId, noteId, onClose }) {
   );
 }
 
-// The footer has only the privacy link. It is 24px tall (WCAG 2.5.8 minimum target size) even though the text is 12px;
+// The footer: the privacy link, before it "Request a feature or report a bug" (the site and the timer Activity) and "Copy app link"
+// (only the timer Activity). The links are 24px tall (WCAG 2.5.8 minimum target size) even though the text is 12px;
 // the row's padding is trimmed to match, so the footer keeps its height.
 // privacyHref: the page's privacy policy — the site's own relative page; the Activity passes a full
 // address, since inside Discord only full links open (in the browser, through Discord).
-function Credit({ inert, privacyHref = "privacy.html", appHref }) {
+// feedbackHref: the Google form for bugs and ideas; without it there is no such link.
+function Credit({ inert, privacyHref = "privacy.html", appHref, feedbackHref }) {
   const link = "inline-flex items-center min-h-6 hover:text-label underline";
   return (
     <footer
       inert={inert ? "" : undefined}
-      className="w-full flex items-center justify-center gap-x-2 gap-y-1 max-[480px]:flex-col py-[0.6875rem] type-caption text-secondary"
+      className="w-full flex items-center justify-center gap-x-2 gap-y-1 max-[700px]:flex-col py-[0.6875rem] type-caption text-secondary"
     >
       {appHref && (
         <>
           <CopyLinkButton href={appHref} className={link} />
-          <span aria-hidden="true" className="max-[480px]:hidden">·</span>
+          <span aria-hidden="true" className="max-[700px]:hidden">·</span>
+        </>
+      )}
+      {feedbackHref && (
+        <>
+          <a href={feedbackHref} target="_blank" rel="noopener noreferrer" className={link}>
+            {tr("Request a feature or report a bug")}<span className="sr-only"> {tr("(opens in a new tab)")}</span>
+          </a>
+          <span aria-hidden="true" className="max-[700px]:hidden">·</span>
         </>
       )}
       <a href={privacyHref} target="_blank" rel="noopener noreferrer" className={link}>

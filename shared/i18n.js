@@ -141,6 +141,7 @@
       "Mute sound alerts": "Выключить звуковые сигналы",
       "Unmute sound alerts": "Включить звуковые сигналы",
       // footer
+      "Request a feature or report a bug": "Предложить идею или сообщить об ошибке",
       "Privacy Policy": "Политика конфиденциальности",
       "(opens in a new tab)": "(откроется в новой вкладке)",
       // About and FAQ
@@ -296,6 +297,7 @@
       "(only for you)": "(nur für dich)",
       "Mute sound alerts": "Signaltöne ausschalten",
       "Unmute sound alerts": "Signaltöne einschalten",
+      "Request a feature or report a bug": "Idee vorschlagen oder Fehler melden",
       "Privacy Policy": "Datenschutz",
       "(opens in a new tab)": "(öffnet in einem neuen Tab)",
       "An automatic Pomodoro timer for study and coworking": "Ein automatischer Pomodoro-Timer zum Lernen und Coworking",
