@@ -69,7 +69,7 @@ export default {
       storySort: {
         order: [
           "Foundations", ["Colors", ["Palette", "Tokens", "Modes"], "Typography", ["Primitives", "Text styles"]],
-          "Components", ["Button", "CompactTile", "ControlRow", "CopyLinkButton", "IconButton", "Log", "Popup", "RadioGroup", "RoundsStepper", "Settings", "SoundToggle", "SyncNotice", "TimerRing", "Toast", "Tooltip"],
+          "Components", ["Button", "CompactTile", "ControlRow", "CopyLinkButton", "IconButton", "Log", "MyFocus", "Popup", "RadioGroup", "RoundsStepper", "Settings", "SoundToggle", "Switch", "SyncNotice", "TimerRing", "Toast", "Tooltip", "VolumeSlider"],
         ],
       },
     },

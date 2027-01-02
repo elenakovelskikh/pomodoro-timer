@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { RadioGroup } from "./RadioGroup";
+import { SoundSettings } from "./SoundSettings";
 import { Tooltip } from "./Tooltip";
 import { SettingsIcon } from "./Icons";
 import { MODE_COLORS } from "../tokens";
@@ -18,7 +19,8 @@ const THEME_OPTIONS = [
 
 // The gear in the page's top right corner (site, timer Activity, Retro timers). It opens a popup with this
 // device's personal settings: language (default: the browser's) and theme (default: System, i.e. the
-// device's); the sound has its own button, SoundToggle. Both are kept in the browser's storage and, in the Activity,
+// device's); the sound has its own button, SoundToggle. The timer Activity also has the two sounds here
+// (sounds, see SoundSettings). They are kept in the browser's storage and, in the Activity,
 // never shared with the room. A choice is seen at once; Apply keeps it, and Cancel,
 // Escape or a click on the veil puts everything back. In the app the popup is a native modal <dialog>: the page behind it is inert,
 // and focus goes back to the gear when it closes.
@@ -40,17 +42,20 @@ export function SettingsButton({ onClick, inline = false }) {
   );
 }
 
-export function SettingsPanel({ lang = "en", onLangChange = () => {}, theme = "system", onThemeChange = () => {}, onCancel = () => {}, onApply = () => {}, activity = false }) {
+export function SettingsPanel({ lang = "en", onLangChange = () => {}, theme = "system", onThemeChange = () => {}, onCancel = () => {}, onApply = () => {}, activity = false, sounds, onSoundsChange }) {
   const titleId = useId();
   return (
     <div role="dialog" aria-labelledby={titleId} className="w-[calc(100vw-3rem)] max-w-[26rem] bg-page rounded-2xl border border-subtle shadow-xl p-6 flex flex-col gap-6">
       <div>
         <h2 id={titleId} className="type-heading text-primary">Settings</h2>
         {/* in the Activity the timer is shared, the settings aren't */}
-        {activity && <p className="type-body text-secondary mt-3">These settings are only for you. Other participants keep their own language and theme.</p>}
+        {activity && <p className="type-body text-secondary mt-3">{sounds
+          ? "These settings are only for you. Other participants keep their own language, theme and sounds."
+          : "These settings are only for you. Other participants keep their own language and theme."}</p>}
       </div>
       <RadioGroup label="Language" options={LANG_OPTIONS} value={lang} onChange={onLangChange} />
       <RadioGroup label="Theme" options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
+      {sounds && <SoundSettings sounds={sounds} onChange={onSoundsChange} />}
       <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
         <button
           type="button"

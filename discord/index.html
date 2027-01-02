@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-themed data-translated>
+<html lang="en" data-themed data-translated data-ticking>
 <head>
 <meta charset="UTF-8" />
 <title>Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</title>
@@ -416,6 +416,7 @@ function beginTransition(s, now, label, next) {
     round: completedCycles,
     start: s.segmentStart ?? now,
     end: now,
+    ...(s.mode === "work" && { focused: elapsedSeconds(s, now) }), // seconds without the pauses, for "My focus"
   };
   return {
     ...s,
@@ -534,6 +535,7 @@ function reduce(s, action, now) {
         round: completedCycles,
         start: s.segmentStart,
         end: now,
+        ...(s.mode === "work" && { focused: elapsedSeconds(s, now) }),
       };
       return {
         ...s,
@@ -572,6 +574,403 @@ const ACTIVITY_PAGE = `https://discord.com/discovery/applications/${window.ACTIV
 // the Google form for bugs and ideas ("Request a feature or report a bug" in the footer); the full address, since Discord shows it before opening
 const FEEDBACK_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSeAX6d-TII9UxhQRAcpVEzUc2s_IdiDqAEeFkFdzoRn7kiwOQ/viewform";
 
+// ---- My focus: how much each person has focused themselves ----
+//
+// The room's state is shared and knows nobody, so each participant's own Activity notes, on their own
+// device only (localStorage, FOCUS_KEY), how long they were there for each focus round:
+// - rounds: [{ id, sec }], oldest first. id: when the round started (the same number as `start` in the
+//   session log); sec: seconds of running focus this person was there for (pauses don't count). Kept per
+//   round, not summed per day, so that more can be added to a round later. While a round is running
+//   here it also has upTo (how far the round was) and seen (when), to carry on after a reload.
+// - visits: [{ room, from, to }]: when this person was in which room, for "You joined at 10:32" in the
+//   log. Only the latest ones are kept. wiped: begun by "Delete all my data", not by joining.
+// - goal: { unit: "rounds" | "minutes", value } or null, the same every day.
+// Being there means having the Activity open, also minimised or with the phone locked.
+const FOCUS_KEY = "violet-tomato-focus";
+const NO_FOCUS = { rounds: [], visits: [], goal: null };
+const AWAY_MS = 60000; // away for less than this (a reload, a lost connection) doesn't count as leaving
+
+const elapsedSeconds = (s, now) => s.segmentTotal - remainingSeconds(s, now);
+const minutesOf = (round) => Math.round(round.sec / 60);
+
+// Brings data up to date with the room's state s at the time now. me: what this page remembers,
+// { room, from, live }; live: the round it is counting, { id, sec, since }: sec seconds were there
+// before, and it counts on from `since` seconds into the round.
+function trackFocus(data, me, s, now) {
+  let { rounds, visits } = data;
+  const find = (id) => rounds.findLast((r) => r.id === id);
+  const save = (round) => {
+    const i = rounds.findLastIndex((r) => r.id === round.id);
+    rounds = i < 0 ? [...rounds, round].sort((a, b) => a.id - b.id) : rounds.with(i, round);
+  };
+
+  const last = visits.findLast((v) => v.room === me.room);
+  if (me.from == null) {
+    me.from = last && now - last.to < AWAY_MS ? last.from : now;
+    if (me.from === now) visits = [...visits, { room: me.room, from: now, to: now }].slice(-50);
+  } else if (last && now - last.to >= 1000) {
+    visits = visits.with(visits.lastIndexOf(last), { ...last, to: now });
+  }
+
+  // rounds that have ended: close the ones counted here, and add those that came and went while this
+  // page was asleep (a locked phone), since the person was there the whole time
+  if (s.history !== me.history) {
+    me.history = s.history;
+    for (const entry of s.history) {
+      if (entry.type !== "focus") continue;
+      const length = entry.focused ?? Math.min(WORK_MIN * 60, Math.round((entry.end - entry.start) / 1000));
+      const round = find(entry.start);
+      if (!round) {
+        if (entry.start >= me.from) save({ id: entry.start, sec: length });
+      } else if (round.seen != null) {
+        const counted = me.live?.id === round.id ? me.live : entry.end - round.seen < AWAY_MS && round.seen >= me.from ? { sec: round.sec, since: round.upTo } : null;
+        save({ id: round.id, sec: counted ? counted.sec + Math.max(0, length - counted.since) : round.sec });
+      }
+    }
+  }
+
+  const current = s.setupComplete && !s.sessionComplete && !s.isTransitioning && s.mode === "work" ? s.segmentStart : null;
+  // the round counted here is gone without having ended: it was reset, a fresh start for everyone
+  if (me.live && me.live.id !== current && find(me.live.id)?.seen != null) rounds = rounds.filter((r) => r.id !== me.live.id);
+  if (me.live && me.live.id !== current) me.live = null;
+  if (current != null) {
+    const upTo = elapsedSeconds(s, now);
+    const round = find(current);
+    if (!me.live) {
+      me.live = round
+        ? { id: current, sec: round.sec, since: now - round.seen < AWAY_MS ? round.upTo : upTo }
+        : { id: current, sec: 0, since: current >= me.from ? 0 : upTo };
+    }
+    const sec = me.live.sec + Math.max(0, upTo - me.live.since);
+    if (!round || round.sec !== sec || round.upTo !== upTo || now - round.seen >= 1000) save({ id: current, sec, upTo, seen: now });
+  }
+  return rounds === data.rounds && visits === data.visits ? data : { ...data, rounds, visits };
+}
+
+// What the session log shows of this person: own { start of the round: minutes }, and the lines
+// between the rows, { index of the row below: [texts] }
+function myLog(data, room, history) {
+  const own = {};
+  for (const entry of history) {
+    const round = entry.type === "focus" && data.rounds.findLast((r) => r.id === entry.start);
+    // there for under half a minute of a longer round: not theirs
+    if (round && (round.sec >= 30 || round.sec >= (entry.focused ?? 0) - 5)) own[entry.start] = minutesOf(round);
+  }
+  const marks = {};
+  if (!history.length) return { own, marks };
+  const clock = (t) => formatClock(new Date(t));
+  const add = (i, text) => { marks[i] = [...(marks[i] || []), text]; };
+  // joined: above the first focus round they were in; left: below the last row that had begun
+  const above = (t) => { const i = history.findIndex((e) => e.type === "focus" && e.end > t); return i < 0 ? history.length : i; };
+  const below = (t) => history.findLastIndex((e) => e.start < t) + 1;
+  const visits = data.visits.filter((v) => v.room === room && v.to > history[0].start);
+  visits.forEach((visit, i) => {
+    if (i === 0) {
+      if (!visit.wiped && visit.from > history[0].start + AWAY_MS) add(above(visit.from), tr("You joined at {time}", { time: clock(visit.from) }));
+      return;
+    }
+    const left = visits[i - 1].to;
+    // gone and back within one round: its minutes say it
+    if (visit.wiped || below(left) > above(visit.from)) return;
+    add(below(left), tr("You left at {time}", { time: clock(left) }));
+    add(above(visit.from), tr("You came back at {time}", { time: clock(visit.from) }));
+  });
+  return { own, marks };
+}
+
+// The data in this device's storage. Written every few seconds while something changes, and when the
+// page is hidden or closed; if storage is blocked, it lasts until reload.
+const focusStore = {
+  data: NO_FOCUS,
+  me: { room: null, from: null, live: null, history: null },
+  savedAt: 0,
+  load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOCUS_KEY));
+      if (saved) this.data = { ...NO_FOCUS, ...saved };
+    } catch (err) {}
+    const saveNow = () => this.save();
+    window.addEventListener("pagehide", saveNow);
+    document.addEventListener("visibilitychange", () => document.hidden && saveNow());
+  },
+  save() {
+    this.savedAt = Date.now();
+    try { localStorage.setItem(FOCUS_KEY, JSON.stringify(this.data)); } catch (err) {}
+  },
+  track(room, state, now) {
+    if (this.me.room !== room) this.me = { room, from: null, live: null, history: null };
+    const next = trackFocus(this.data, this.me, state, now);
+    if (next === this.data) return;
+    this.data = next;
+    if (Math.abs(Date.now() - this.savedAt) > 5000) this.save();
+  },
+  setGoal(goal) {
+    this.data = { ...this.data, goal };
+    this.save();
+  },
+  // counting goes on from now: what was there before doesn't come back
+  wipe(now) {
+    const { room } = this.me;
+    this.data = { ...NO_FOCUS, visits: [{ room, from: now, to: now, wiped: true }] };
+    this.me = { ...this.me, from: now, live: null };
+    this.save();
+  },
+};
+focusStore.load();
+
+// 100 → "1 h 40 min"; it can only wrap between the two
+function formatMinutes(total) {
+  const h = Math.floor(total / 60);
+  const min = total % 60;
+  return [h > 0 && tr("{n} h", { n: h }), (min > 0 || h === 0) && tr("{n} min", { n: min })].filter(Boolean).map((t) => t.replace(" ", "\u00A0")).join(" ");
+}
+const formatRounds = (n) => `${n} ${tr("round", { n })}`;
+// n rounds with the breaks between them: 5 minutes, 30 after every fourth round
+const minutesWithBreaks = (n) => {
+  let total = n * WORK_MIN;
+  for (let i = 1; i < n; i++) total += i % CYCLES_BEFORE_LONG_BREAK ? BREAK_MIN : LONG_BREAK_MIN;
+  return total;
+};
+
+const dayStart = (date, addDays = 0) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + addDays);
+const totals = (rounds) => ({ rounds: rounds.filter((r) => r.ended).length, minutes: rounds.reduce((sum, r) => sum + r.minutes, 0) });
+
+const FOCUS_UNITS = [{ value: "minutes", label: "Minutes" }, { value: "rounds", label: "Rounds" }];
+const GOAL_UNITS = [FOCUS_UNITS[1], FOCUS_UNITS[0]];
+// a goal in the other unit, about the same
+const convertGoal = ({ unit, value }, to) =>
+  unit === to ? value : to === "minutes" ? Math.min(480, Math.round((value * WORK_MIN) / 10) * 10) : Math.min(16, Math.max(1, Math.round(value / WORK_MIN)));
+
+// Today's progress towards the daily goal
+function GoalRing({ value, goal, unit }) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const part = Math.min(1, value / goal);
+  return (
+    <div className="relative w-24 h-24 shrink-0">
+      <svg viewBox="0 0 96 96" className="w-full h-full -rotate-90" aria-hidden="true" focusable="false">
+        <circle cx="48" cy="48" r={radius} fill="none" className="stroke-ring-track" strokeWidth="8" />
+        {part > 0 && (
+          <circle
+            cx="48" cy="48" r={radius} fill="none" stroke={MODE_COLORS.focus.arc} strokeWidth="8"
+            strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - part)}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        {/* "480 of 480" only fits in the smaller size */}
+        <span className={`${unit === "minutes" ? "type-caption" : "type-control"} text-primary tabular-nums`}>{tr("{n} of {goal}", { n: value, goal })}</span>
+        {unit === "minutes" && <span className="type-caption text-secondary">{tr("min")}</span>}
+      </div>
+    </div>
+  );
+}
+
+// − / minutes / +, like RoundsStepper, ten at a time
+function MinutesStepper({ label, value, onChange }) {
+  const step =
+    "w-11 h-11 flex items-center justify-center bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
+  return (
+    <div role="group" aria-label={tr(label)} className="inline-flex items-stretch rounded-xl border border-subtle">
+      <Tooltip text={tr("10 minutes less")} hideOnPress>
+        <button type="button" aria-label={tr("10 minutes less")} aria-disabled={value <= 10 || undefined} onClick={() => value > 10 && onChange(value - 10)} className={`${step} rounded-l-[calc(0.75rem-1px)]`}>
+          <MinusIcon size={20} />
+        </button>
+      </Tooltip>
+      <span className="w-28 flex items-center justify-center border-x border-subtle" aria-live="polite" aria-atomic="true">
+        <span className="flex items-baseline gap-1.5 tabular-nums">
+          <span className="type-heading text-primary">{value}</span>
+          <span className="type-body text-primary">{tr("min")}</span>
+        </span>
+      </span>
+      <Tooltip text={tr("10 minutes more")} hideOnPress>
+        <button type="button" aria-label={tr("10 minutes more")} aria-disabled={value >= 480 || undefined} onClick={() => value < 480 && onChange(value + 10)} className={`${step} rounded-r-[calc(0.75rem-1px)]`}>
+          <PlusIcon size={20} />
+        </button>
+      </Tooltip>
+    </div>
+  );
+}
+
+// Seven days as bars, ending today; the arrows go week by week back to the first round
+function FocusWeek({ rounds, today, goal }) {
+  const [weeksAgo, setWeeksAgo] = useState(0);
+  const [unit, setUnit] = useState("minutes");
+  const BAR = 88; // px, the tallest bar
+  const day = (i) => dayStart(today, i - 6 - 7 * weeksAgo);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const [from, to] = [day(i).getTime(), dayStart(day(i), 1).getTime()];
+    return totals(rounds.filter((r) => r.id >= from && r.id < to));
+  });
+  const goalValue = goal && convertGoal(goal, unit);
+  const max = Math.max(unit === "minutes" ? 2 * WORK_MIN : 4, goalValue || 0, ...days.map((d) => d[unit]));
+  const format = (options) => new Intl.DateTimeFormat(window.I18N?.lang() ?? "en", options);
+  const arrow =
+    "flex items-center justify-center w-11 h-11 text-button-tertiary hover:text-button-tertiary-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
+  const oldest = rounds.length > 0 && rounds[0].id < day(0).getTime();
+  return (
+    <div className="w-full">
+      <RadioGroup label="Show" hideLabel small options={FOCUS_UNITS} value={unit} onChange={setUnit} />
+      <div className="flex items-center justify-between -mx-3 mt-2">
+        <button type="button" aria-label={tr("Previous week")} aria-disabled={!oldest || undefined} onClick={() => oldest && setWeeksAgo(weeksAgo + 1)} className={arrow}>
+          <ChevronDownIcon size={16} className="rotate-90" />
+        </button>
+        <span className="type-control text-primary text-center" aria-live="polite">{format({ day: "numeric", month: "short" }).formatRange(day(0), day(6))}</span>
+        <button type="button" aria-label={tr("Next week")} aria-disabled={weeksAgo === 0 || undefined} onClick={() => weeksAgo > 0 && setWeeksAgo(weeksAgo - 1)} className={arrow}>
+          <ChevronDownIcon size={16} className="-rotate-90" />
+        </button>
+      </div>
+      <div role="list" className="relative flex gap-2 mt-2">
+        {/* the daily goal */}
+        {goal && <span aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-subtle" style={{ top: `${(20 + BAR * (1 - goalValue / max)) / 16}rem` }} />}
+        {days.map((d, i) => (
+          <div key={i} role="listitem" className="relative flex-1 flex flex-col items-center">
+            <span className="sr-only">{`${format({ weekday: "long" }).format(day(i))}: ${unit === "minutes" ? formatMinutes(d.minutes) : formatRounds(d.rounds)}`}</span>
+            <div aria-hidden="true" className="w-full flex flex-col justify-end items-center" style={{ height: `${(BAR + 20) / 16}rem` }}>
+              <span className="type-caption text-primary tabular-nums h-5">{d[unit] || ""}</span>
+              <span
+                className="w-full max-w-8 rounded-lg"
+                style={{ height: `${Math.max(4, (BAR * d[unit]) / max) / 16}rem`, background: d[unit] ? MODE_COLORS.focus.arc : "var(--stroke-ring-track)" }}
+              />
+            </div>
+            <span aria-hidden="true" className={`type-caption mt-2 ${weeksAgo === 0 && i === 6 ? "text-primary" : "text-secondary"}`}>{format({ weekday: "short" }).format(day(i))}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// The daily goal, in its own popup over "My focus"
+function GoalPopup({ goal, buttonRow, primaryButton, primaryShadow, secondaryButton, onSave, onClose }) {
+  const [unit, setUnit] = useState(goal?.unit ?? "rounds");
+  const [value, setValue] = useState(goal?.value ?? 4);
+  const save = () => onSave({ unit, value });
+  return (
+    <Dialog
+      title={tr("Daily goal")}
+      description={tr("It stays the same every day until you change it.")}
+      enterHint={tr("Press Enter to save the goal, or Escape to cancel.")}
+      onSubmit={save}
+      onClose={onClose}
+    >
+      <div className="w-full flex flex-col items-start gap-3">
+        <RadioGroup
+          label="Daily goal" hideLabel small options={GOAL_UNITS} value={unit}
+          onChange={(to) => {
+            setValue(convertGoal({ unit, value }, to));
+            setUnit(to);
+          }}
+        />
+        {unit === "rounds" ? (
+          // a goal always has a number: skip the stepper's "no limit"
+          <RoundsStepper label="Daily goal" hideLabel value={value} onChange={(v) => setValue(v ?? (value === 16 ? 1 : 16))} />
+        ) : (
+          <MinutesStepper label="Daily goal" value={value} onChange={setValue} />
+        )}
+        <p className="type-caption text-secondary">
+          {unit === "minutes"
+            ? tr("about {rounds}", { rounds: formatRounds(convertGoal({ unit, value }, "rounds")) })
+            : value === 1
+            ? tr("{time} of focus", { time: formatMinutes(WORK_MIN) })
+            : tr("{time} of focus, {total} with breaks", { time: formatMinutes(value * WORK_MIN), total: formatMinutes(minutesWithBreaks(value)) })}
+        </p>
+      </div>
+      {buttonRow(
+        <button onClick={goal ? () => onSave(null) : onClose} className={secondaryButton}>{tr(goal ? "Remove the goal" : "Cancel")}</button>,
+        <button onClick={save} className={primaryButton} style={primaryShadow}>{tr("Save")}</button>
+      )}
+    </Dialog>
+  );
+}
+
+// "My focus": this person's minutes and rounds today, by day and in total, and a daily goal.
+// runningId: the round going on now; its minutes count already, the round itself once it ends.
+// styles: the page's popup buttons (buttonRow, confirmButtons, primaryButton…).
+function MyFocus({ data, runningId, now, styles, onGoal, onWipe, onClose }) {
+  const [popup, setPopup] = useState(null); // "goal", "delete"
+  const { goal } = data;
+  const rounds = data.rounds.map((r) => ({ id: r.id, minutes: minutesOf(r), ended: r.id !== runningId })).filter((r) => r.minutes > 0);
+  const today = dayStart(new Date(now));
+  const since = (addDays) => totals(rounds.filter((r) => r.id >= dayStart(today, addDays).getTime()));
+  const day = since(0);
+  const empty = rounds.length === 0;
+  const Total = (label, t) => (
+    <div className="flex-1">
+      <div className="type-caption text-secondary">{tr(label)}</div>
+      <div className="type-heading text-primary mt-1">{formatMinutes(t.minutes)}</div>
+      <div className="type-body text-secondary mt-1">{formatRounds(t.rounds)}</div>
+    </div>
+  );
+  return (
+    <>
+      <Dialog
+        title={
+          <span className="flex items-center gap-2">
+            {tr("My focus")}
+            <span className="type-caption px-2 py-0.5 rounded-full bg-radio-selected text-radio-selected">{tr("Beta")}</span>
+          </span>
+        }
+        description={tr("Only you see this. Saved on this device.")}
+        inert={popup !== null}
+        onClose={onClose}
+      >
+        <div className="w-full text-left">
+          <div className="flex items-center gap-5">
+            {goal && <GoalRing value={day[goal.unit]} goal={goal.value} unit={goal.unit} />}
+            <div>
+              <div className="type-body text-secondary">{tr("Today")}</div>
+              {/* smaller next to the ring, so that "1 h 40 min" fits on a phone */}
+              <div className="type-display text-primary" style={goal ? { fontSize: "clamp(1.5rem, 7.5vw, 2.25rem)", lineHeight: 1.15 } : undefined}>{formatMinutes(day.minutes)}</div>
+              <div className="type-body text-secondary">{day.rounds > 0 ? formatRounds(day.rounds) : tr(day.minutes > 0 ? "Round in progress" : "No rounds yet")}</div>
+            </div>
+          </div>
+          <button onClick={() => setPopup("goal")} className={`${styles.tertiaryButton} mt-1`}>{tr(goal ? "Change the goal" : "Set a daily goal")}</button>
+        </div>
+        {!empty && (
+          <>
+            <FocusWeek rounds={rounds} today={today} goal={goal} />
+            <div className="w-full flex gap-4 text-left">
+              {Total("7 days", since(-6))}
+              {Total("In total", totals(rounds))}
+            </div>
+          </>
+        )}
+        <div className="w-full">
+          <button onClick={onClose} className={styles.secondaryButton}>{tr("Close")}</button>
+          {(!empty || goal) && <button onClick={() => setPopup("delete")} className={`${styles.tertiaryButton} w-full mt-2 -mb-2`}>{tr("Delete all my data")}</button>}
+        </div>
+      </Dialog>
+      {popup === "goal" && (
+        <GoalPopup
+          goal={goal} {...styles}
+          onSave={(next) => {
+            onGoal(next);
+            setPopup(null);
+          }}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "delete" && (
+        <Dialog
+          title={tr("Delete all my data")}
+          description={tr("Are you sure you want to delete all your rounds and your daily goal from this device? This can't be undone.")}
+          onClose={() => setPopup(null)}
+        >
+          {styles.confirmButtons({
+            onCancel: () => setPopup(null),
+            confirmLabel: tr("Yes, delete"),
+            onConfirm: () => {
+              onWipe();
+              setPopup(null);
+            },
+          })}
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 function PomodoroTimer() {
   useLang(); // re-render everything in the new language when it's switched in Settings
   const [state, setState] = useState(INITIAL_STATE);
@@ -592,6 +991,8 @@ function PomodoroTimer() {
   const [connected, setConnected] = useState(true);
   const [, setTick] = useState(0);
   const muted = useSoundMuted();
+  const [roomKey, setRoomKey] = useState("local"); // the room's id, for "My focus"
+  const [focusOpen, setFocusOpen] = useState(false); // "My focus", open only here
   const [resetSpins, setResetSpins] = useState(0); // bumped on each Reset press, to replay its icon turn
 
   // the shared clock when syncing, so every participant computes the same countdown
@@ -641,6 +1042,7 @@ function PomodoroTimer() {
         setSyncStatus("local");
         return;
       }
+      setRoomKey(roomId);
       let sync;
       try {
         sync = await window.timerSync.connect(roomId);
@@ -783,6 +1185,20 @@ function PomodoroTimer() {
     wasTransitioningRef.current = isTransitioning;
   }, [isTransitioning]);
 
+  // Ticks for this person only, if they switched it on in Settings
+  useTicking(setupComplete && !sessionComplete && isRunning && !isTransitioning && mode === "work" && secondsLeft > 0, "focus");
+
+  // "My focus": notes this person's time after every re-render, so at least every 250 ms
+  useEffect(() => {
+    if (syncStatus !== "loading") focusStore.track(roomKey, stateRef.current, now());
+  });
+
+  // A popup of the room is open. It is everyone's, so it takes the place of a personal one.
+  const roomPopup = !setupComplete || addRoundsModalOpen || endSessionModalOpen || newSessionModalOpen;
+  useEffect(() => {
+    if (roomPopup) setFocusOpen(false);
+  }, [roomPopup]);
+
   // Screen Wake Lock: keeps the screen from auto-dimming/locking while a round is running and
   // the tab is in view. Released automatically by the browser once the tab is hidden, and
   // there's no API to keep a background tab's screen awake or to override the phone's own
@@ -818,14 +1234,14 @@ function PomodoroTimer() {
   // Lock background scroll while a popup covers the screen — otherwise the page behind it can
   // still be scrolled (e.g. by touch drag), even though it's inert and visually dimmed.
   useEffect(() => {
-    const modalOpen = !setupComplete || addRoundsModalOpen || endSessionModalOpen || newSessionModalOpen;
+    const modalOpen = roomPopup || focusOpen;
     document.documentElement.style.overflow = modalOpen ? "hidden" : "";
     document.body.style.overflow = modalOpen ? "hidden" : "";
     return () => {
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
     };
-  }, [setupComplete, addRoundsModalOpen, endSessionModalOpen, newSessionModalOpen]);
+  }, [roomPopup, focusOpen]);
 
   // Keyboard focus when the screen changes underneath it — whoever in the room caused it: the
   // timer screen (after Start, after adding rounds, or on joining a running session) puts focus
@@ -844,8 +1260,15 @@ function PomodoroTimer() {
   const completeText = tr(mode === "work" ? "Focus round complete" : mode === "break" ? "Break complete" : "Long break complete");
   // A finished session always has at least one round: the first focus round counts once it ends,
   // by the timer, Skip or End session.
+  const { own, marks } = myLog(focusStore.data, roomKey, history);
+  const withMe = history.filter((entry) => own[entry.start] !== undefined).length;
+  const roundsInLog = history.filter((entry) => entry.type === "focus").length;
+  // someone who wasn't there for every round sees how many were with them
+  const partOfIt = withMe < roundsInLog;
   const roundsText =
-    completedCycles === 1
+    partOfIt
+      ? `${tr("{n} completed", { n: completedCycles })} · ${tr("{n} with you", { n: withMe })}`
+      : completedCycles === 1
       ? tr("You completed 1 round")
       : tr(endedEarly ? "You completed {n} rounds" : "You completed all {n} rounds", { n: completedCycles });
 
@@ -968,12 +1391,12 @@ function PomodoroTimer() {
     return (
       <div className="relative w-full flex flex-col items-center justify-center overflow-hidden" style={{ height: "100vh", background: MODES[mode].tileBg }}>
         {announcer}
-        {/* shown only when your end sound is off (a personal setting, see SoundToggle); sound on is
+        {/* shown only when all your sounds are off (a personal setting, see SoundToggle); sound on is
             the usual state and needs no mark */}
         {muted && (
           <span
             role="img"
-            aria-label={tr("Sound alerts off")}
+            aria-label={tr("All sounds off")}
             className="absolute text-tile-caption"
             style={{ top: Math.max(4, px(12)), right: Math.max(4, px(12)) }}
           >
@@ -1056,6 +1479,41 @@ function PomodoroTimer() {
     </div>
   );
 
+  const count = (n, text) => (
+    <>
+      <span className="type-heading text-primary">{n}</span>
+      <span className="type-body text-primary">{text}</span>
+    </>
+  );
+  // "3 completed", and for someone who wasn't there for every round "· 2 with you"
+  const roundsCount = (
+    <>
+      {count(completedCycles, tr("completed", { n: completedCycles }))}
+      {partOfIt && (
+        <>
+          <span className="type-body text-secondary">·</span>
+          {count(withMe, tr("with you"))}
+        </>
+      )}
+    </>
+  );
+  const myFocusButton = (
+    <button onClick={() => setFocusOpen(true)} aria-haspopup="dialog" className={tertiaryButton}>
+      {tr("My focus")}
+    </button>
+  );
+  const myFocus = focusOpen && !roomPopup && (
+    <MyFocus
+      data={focusStore.data}
+      runningId={!sessionComplete && !isTransitioning && mode === "work" ? state.segmentStart : null}
+      now={now()}
+      styles={{ buttonRow, confirmButtons, primaryButton, primaryShadow, secondaryButton, tertiaryButton }}
+      onGoal={(goal) => focusStore.setGoal(goal)}
+      onWipe={() => focusStore.wipe(now())}
+      onClose={() => setFocusOpen(false)}
+    />
+  );
+
   if (sessionComplete) {
     const openAddRounds = () => {
       setAddRoundsAmount(originalRoundsChoice ?? 4);
@@ -1069,7 +1527,7 @@ function PomodoroTimer() {
         {/* the summary fills the first screen, like on the site; About starts after a scroll */}
         <main className="min-h-[100svh] w-full flex items-center justify-center p-6" style={safeArea("1.5rem")}>
         <h1 className="sr-only">Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</h1>
-        <div inert={addRoundsModalOpen || newSessionModalOpen ? "" : undefined} className="w-full max-w-xs bg-page rounded-2xl border border-subtle p-6 flex flex-col items-center text-center">
+        <div inert={roomPopup || focusOpen ? "" : undefined} className="w-full max-w-xs bg-page rounded-2xl border border-subtle p-6 flex flex-col items-center text-center">
           <div className="type-emoji leading-normal" aria-hidden="true">🎉</div>
           <div className="w-full flex flex-col items-center mt-5">
             <h2 ref={completionHeadingRef} tabIndex={-1} className="type-heading text-primary focus:outline-none">{tr(completionHeading)}</h2>
@@ -1080,7 +1538,7 @@ function PomodoroTimer() {
               aria-controls={history.length > 0 ? "summary-log" : undefined}
               className="w-full flex items-center justify-center gap-1 type-control text-button-tertiary hover:text-button-tertiary-hover disabled:hover:text-button-tertiary disabled:cursor-default h-11 mt-2"
             >
-              <span>{roundsText}</span>
+              {partOfIt ? <span className="flex items-baseline gap-1.5">{roundsCount}</span> : <span>{roundsText}</span>}
               {history.length > 0 &&
                 (summaryLogOpen ? (
                   <ChevronUpIcon size={16} />
@@ -1090,11 +1548,12 @@ function PomodoroTimer() {
             </button>
             {summaryLogOpen && history.length > 0 && (
               <div id="summary-log" className="mb-3">
-                <HistoryLog history={history} />
+                <HistoryLog history={history} own={own} marks={marks} />
               </div>
             )}
           </div>
-          <button onClick={openAddRounds} className={`${tertiaryButton} w-full mt-1`}>
+          {myFocusButton}
+          <button onClick={openAddRounds} className={`${tertiaryButton} w-full`}>
             {tr("Add more rounds")}
           </button>
           <button onClick={() => setNewSessionModalOpen(true)} className={`${tertiaryButton} w-full`}>
@@ -1150,11 +1609,12 @@ function PomodoroTimer() {
             )}
           </Dialog>
         )}
+        {myFocus}
         </main>
-        <SoundToggle inert={addRoundsModalOpen || newSessionModalOpen} activity />
-        <Settings inert={addRoundsModalOpen || newSessionModalOpen} activity />
-        <About inert={addRoundsModalOpen || newSessionModalOpen} activity />
-        <Credit inert={addRoundsModalOpen || newSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} feedbackHref={FEEDBACK_FORM} />
+        <SoundToggle inert={roomPopup || focusOpen} activity />
+        <Settings inert={roomPopup || focusOpen} activity />
+        <About inert={roomPopup || focusOpen} activity />
+        <Credit inert={roomPopup || focusOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} feedbackHref={FEEDBACK_FORM} />
       </div>
     );
   }
@@ -1172,6 +1632,7 @@ function PomodoroTimer() {
           description={tr("Start once: 25-minute focus rounds and 5-minute breaks switch automatically, each one is logged and ends with a sound alert. Every fourth round gets an optional longer break.").replace(/(\d+)-/g, "$1\u2011")}
           enterHint={tr("Press Enter to start with these settings.")}
           onSubmit={startSession}
+          modal={false} // the sound and Settings buttons work next to it
         >
           <RoundsStepper label="Number of rounds" value={roundsLimit} onChange={setRoundsLimit} />
           <RadioGroup
@@ -1200,7 +1661,7 @@ function PomodoroTimer() {
         </Dialog>
       )}
 
-      <main inert={!setupComplete || endSessionModalOpen ? "" : undefined} className="w-full max-w-sm flex flex-col items-center">
+      <main inert={roomPopup || focusOpen ? "" : undefined} className="w-full max-w-sm flex flex-col items-center">
         <h1 className="sr-only">Violet Tomato – Automatic Pomodoro Timer for Study &amp; Coworking</h1>
         <h2 className="type-mode-label uppercase text-mode">
           {tr(MODES[mode].label)}
@@ -1357,39 +1818,33 @@ function PomodoroTimer() {
           </button>
         </div>
 
-        {/* the count and its log only once the first focus round is done — "0 completed" opens nothing */}
-        {completedCycles > 0 && (
-        <div className="w-full flex flex-col items-center gap-1 mt-6">
-          <button
-            onClick={() => setLogOpen((o) => !o)}
-            aria-expanded={history.length > 0 ? logOpen : undefined}
-            aria-controls={history.length > 0 ? "session-log" : undefined}
-            className="flex items-center min-h-11 text-button-tertiary hover:text-button-tertiary-hover"
-          >
-            <span className="flex items-baseline gap-1.5">
-              <span className="type-heading text-primary">{completedCycles}</span>
-              <span className="type-body text-primary">{tr("completed", { n: completedCycles })}</span>
-              {completedCycles > 0 && (
-                <span className="self-end py-px">
-                  {logOpen ? (
-                    <ChevronUpIcon size={16} />
-                  ) : (
-                    <ChevronDownIcon size={16} />
-                  )}
-                </span>
-              )}
-            </span>
-          </button>
-
-          {logOpen && history.length > 0 && <div id="session-log"><HistoryLog history={history} /></div>}
+        <div className="w-full flex flex-col items-center mt-6">
+          {/* the count and its log only once the first focus round is done — "0 completed" opens nothing */}
+          {completedCycles > 0 && (
+            <button
+              onClick={() => setLogOpen((o) => !o)}
+              aria-expanded={history.length > 0 ? logOpen : undefined}
+              aria-controls={history.length > 0 ? "session-log" : undefined}
+              className="flex items-center min-h-11 text-button-tertiary hover:text-button-tertiary-hover"
+            >
+              <span className="flex items-baseline gap-1.5">
+                {roundsCount}
+                <span className="self-end py-px">{logOpen ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}</span>
+              </span>
+            </button>
+          )}
+          {completedCycles > 0 && logOpen && history.length > 0 && (
+            <div id="session-log" className="mb-3"><HistoryLog history={history} own={own} marks={marks} /></div>
+          )}
+          {myFocusButton}
         </div>
-        )}
       </main>
+      {myFocus}
       </div>
-      <SoundToggle inert={!setupComplete || endSessionModalOpen} activity />
-      <Settings inert={!setupComplete || endSessionModalOpen} activity />
-      <About inert={!setupComplete || endSessionModalOpen} activity />
-      <Credit inert={!setupComplete || endSessionModalOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} feedbackHref={FEEDBACK_FORM} />
+      <SoundToggle inert={endSessionModalOpen || focusOpen} raised={!setupComplete} activity />
+      <Settings inert={endSessionModalOpen || focusOpen} raised={!setupComplete} activity />
+      <About inert={roomPopup || focusOpen} activity />
+      <Credit inert={roomPopup || focusOpen} privacyHref="https://elenakovelskikh.github.io/pomodoro-timer/discord/privacy.html" appHref={ACTIVITY_PAGE} feedbackHref={FEEDBACK_FORM} />
     </div>
   );
 }
