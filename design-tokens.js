@@ -98,7 +98,7 @@
         // the hairline around a tooltip: just enough to lift a white tooltip off the white page
         faint: P.neutral[100],
       },
-      ringColor: { "radio-selected": P.violet[600], radio: P.neutral[200], "radio-hover": P.neutral[400] },
+      ringColor: { "radio-selected": P.violet[600], radio: P.neutral[200], "radio-hover": P.violet[300] },
       // SVG strokes
       stroke: {
         "ring-track": P.neutral[100],
@@ -149,7 +149,7 @@
         notice: P.neutral[100],
       },
       borderColor: { subtle: P.neutral[700], faint: P.neutral[700] },
-      ringColor: { "radio-selected": P.violet[400], radio: P.neutral[700], "radio-hover": P.neutral[500] },
+      ringColor: { "radio-selected": P.violet[400], radio: P.neutral[700], "radio-hover": P.violet[700] },
       stroke: {
         "ring-track": P.neutral[800],
         "ring-arc-focus": P.violet[700],
