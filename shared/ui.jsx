@@ -68,10 +68,11 @@ function audio() {
 
 // Plays the notes now, or delayMs from now; returns a function that cancels them. A sound booked
 // ahead is played by the browser's audio engine on its own, so it comes on time even while the
-// page is in the background and its timers only run about once a minute.
-function playNotes(notes, delayMs = 0) {
+// page is in the background and its timers only run about once a minute. volume: 0 to 1.
+function playNotes(notes, delayMs = 0, volume = 1) {
   const ctx = audio();
   const out = ctx.createGain();
+  out.gain.value = volume;
   out.connect(ctx.destination);
   const now = ctx.currentTime + Math.max(0, delayMs) / 1000;
   notes.forEach(({ freq, to, start, dur, gain = 0.22, type = "sine" }) => {
@@ -115,7 +116,7 @@ const PENTATONIC_CLIMB = [
 function playSound(kind, delayMs = 0) {
   // kind: "focusEnd" — a focus round just finished, "breakEnd" — a break just finished
   if (soundMuted) return () => {};
-  return playNotes(kind === "focusEnd" ? FANFARE_EXTENDED : PENTATONIC_CLIMB, delayMs);
+  return playNotes(kind === "focusEnd" ? FANFARE_EXTENDED : PENTATONIC_CLIMB, delayMs, loudness(sounds.alertsVolume));
 }
 
 // how long each melody actually plays, used to hold off starting the next round
@@ -129,28 +130,156 @@ function playToggleSound(muting) {
   else playNotes([{ freq: 783.99, start: 0, dur: 0.09, gain: 0.12 }, { freq: 523.25, start: 0.08, dur: 0.14, gain: 0.12 }]);
 }
 
-// Sound on/off: a personal setting for this device only — in the Activity it is never shared with
+// The sounds: a personal setting for this device only — in the Activity it is never shared with
 // the room, so one person can mute the end sounds without muting them for everyone. Kept in the
 // browser's storage so it's remembered next time; if storage is blocked, it lasts until reload.
+//
+// Every page has the sound alerts, on or off (SOUND_KEY). A page whose <html> has the data-ticking
+// attribute (the timer Activity) also has ticking and the two volumes (SOUNDS_KEY), set in Settings.
+// There the two switches are the only state: the speaker button turns both off and is struck
+// through only while both are off; pressing it again brings back what was on (before).
 const SOUND_KEY = "violet-tomato-sound";
-let soundMuted = false;
-try { soundMuted = localStorage.getItem(SOUND_KEY) === "off"; } catch (err) {}
-function setSoundMuted(muted) {
-  soundMuted = muted;
+const SOUNDS_KEY = "violet-tomato-sounds";
+const HAS_TICKING = document.documentElement.hasAttribute("data-ticking");
+const TICK_OPTIONS = [
+  { value: "ticktock", label: "Tick-tock" },
+  { value: "light", label: "Light (tick)" },
+  { value: "soft", label: "Soft" },
+];
+let sounds = { alerts: true, ticking: false, tick: "ticktock", alertsVolume: 100, tickingVolume: 50, before: null };
+let soundMuted = false; // the alerts are off
+try {
+  soundMuted = localStorage.getItem(SOUND_KEY) === "off";
+  sounds.alerts = !soundMuted;
+  const saved = HAS_TICKING && JSON.parse(localStorage.getItem(SOUNDS_KEY));
+  if (saved) {
+    const volume = (v, usual) => (v >= 10 && v <= 100 ? v : usual);
+    sounds = {
+      ...sounds,
+      ticking: saved.ticking === true,
+      tick: TICK_OPTIONS.some((o) => o.value === saved.tick) ? saved.tick : sounds.tick,
+      alertsVolume: volume(saved.alertsVolume, 100),
+      tickingVolume: volume(saved.tickingVolume, 50),
+      before: saved.before || null,
+    };
+  }
+} catch (err) {}
+function setSounds(next) {
+  sounds = { ...sounds, ...next };
+  soundMuted = !sounds.alerts;
   try {
-    if (muted) localStorage.setItem(SOUND_KEY, "off");
+    if (soundMuted) localStorage.setItem(SOUND_KEY, "off");
     else localStorage.removeItem(SOUND_KEY);
+    const { alerts, ...rest } = sounds;
+    if (HAS_TICKING) localStorage.setItem(SOUNDS_KEY, JSON.stringify(rest));
   } catch (err) {}
+  updateTicking();
   window.dispatchEvent(new Event("soundmutedchange"));
 }
-function useSoundMuted() {
-  const [muted, setMuted] = useState(soundMuted);
+// the speaker button
+function setSoundMuted(muted) {
+  if (!HAS_TICKING) setSounds({ alerts: !muted });
+  else if (muted) setSounds({ alerts: false, ticking: false, before: { alerts: sounds.alerts, ticking: sounds.ticking } });
+  else setSounds({ ...(sounds.before || { alerts: true }), before: null });
+}
+function useSounds() {
+  const [value, setValue] = useState(sounds);
   useEffect(() => {
-    const update = () => setMuted(soundMuted);
+    const update = () => setValue(sounds);
+    update();
     window.addEventListener("soundmutedchange", update);
     return () => window.removeEventListener("soundmutedchange", update);
   }, []);
-  return muted;
+  return value;
+}
+// true: nothing is on, the speaker is struck through
+function useSoundMuted() {
+  const { alerts, ticking } = useSounds();
+  return !alerts && !ticking;
+}
+// a slider's 10–100 as a gain; squared, because loudness isn't heard linearly
+const loudness = (volume) => (volume / 100) ** 2;
+
+// Ticking: one tick a second. A two-second recording (tick, tock) is drawn once per sound and looped
+// by the audio engine, so it stays even while the page is in the background and its timers are slow.
+const TICKS = {
+  ticktock: (click, body) => [0, 1].forEach((at) => { click(at, at ? 1900 : 2700, 3, 3, 0.03); body(at, at ? 190 : 240, 0.35, 0.05); }),
+  light: (click) => [0, 1].forEach((at) => click(at, at ? 5200 : 6000, 6, 2.2, 0.015)),
+  soft: (click, body) => [0, 1].forEach((at) => { click(at, 700, 1, 0.9, 0.04); body(at, 130, 0.6, 0.09); }),
+};
+const tickLoops = {}; // sound → promise of its recording
+function tickLoop(sound, rate) {
+  return (tickLoops[sound] ??= (async () => {
+    const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 2 * rate, rate);
+    const noise = ctx.createBuffer(1, Math.ceil(rate * 0.1), rate);
+    noise.getChannelData(0).forEach((_, i, data) => { data[i] = Math.random() * 2 - 1; });
+    // a very short filtered noise…
+    const click = (at, freq, q, gain, len) => {
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
+      source.buffer = noise;
+      filter.type = "bandpass";
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      g.gain.setValueAtTime(gain, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      source.connect(filter).connect(g).connect(ctx.destination);
+      source.start(at);
+      source.stop(at + len);
+    };
+    // …and, for some, a low tone under it
+    const body = (at, freq, gain, len) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime(gain, at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + len);
+    };
+    TICKS[sound](click, body);
+    return ctx.startRendering();
+  })());
+}
+const tickingReasons = new Set(); // why it should tick now: the focus round, a preview in Settings
+let ticker = null; // what ticks now: { sound, gain, source }
+function updateTicking() {
+  const on = HAS_TICKING && sounds.ticking && tickingReasons.size > 0;
+  if (ticker && (!on || ticker.sound !== sounds.tick)) {
+    ticker.source?.stop();
+    ticker.gain.disconnect();
+    ticker = null;
+  }
+  if (!on) return;
+  if (!ticker) {
+    const ctx = audio();
+    const mine = { sound: sounds.tick, gain: ctx.createGain(), source: null };
+    ticker = mine;
+    mine.gain.connect(ctx.destination);
+    tickLoop(mine.sound, ctx.sampleRate)
+      .then((loop) => {
+        if (ticker !== mine) return; // switched off or to another sound meanwhile
+        mine.source = ctx.createBufferSource();
+        mine.source.buffer = loop;
+        mine.source.loop = true;
+        mine.source.connect(mine.gain);
+        mine.source.start();
+      })
+      .catch((err) => console.error("Ticking failed:", err));
+  }
+  ticker.gain.gain.value = loudness(sounds.tickingVolume);
+}
+// Ticks while `on` (and ticking is switched on in Settings)
+function useTicking(on, reason) {
+  useEffect(() => {
+    if (!on) return;
+    tickingReasons.add(reason);
+    updateTicking();
+    return () => {
+      tickingReasons.delete(reason);
+      updateTicking();
+    };
+  }, [on, reason]);
 }
 
 // size is given in px at the default 16px root font size and rendered in rem, so icons scale with text
@@ -184,7 +313,8 @@ const VolumeOffIcon = (props) => <Icon {...props}><path d="M16 9a5 5 0 0 1 .95 2
 // A proper ARIA radiogroup: one tab stop for the whole group (only the checked option is in the
 // tab order), Left/Up and Right/Down move the checked option and keyboard focus together.
 // The keyboard focus ring is the same as on every other button (see the <style> block).
-function RadioGroup({ label, options, value, onChange }) {
+// small: lower pills, for a choice inside a group; hideLabel: the label is only read out.
+function RadioGroup({ label, options, value, onChange, small = false, hideLabel = false }) {
   function handleKeyDown(e) {
     const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!dir) return;
@@ -197,7 +327,7 @@ function RadioGroup({ label, options, value, onChange }) {
 
   return (
     <div className="w-full flex flex-col items-start gap-2">
-      <div className="type-control text-label">{tr(label)}</div>
+      {!hideLabel && <div className="type-control text-label">{tr(label)}</div>}
       <div role="radiogroup" aria-label={tr(label)} onKeyDown={handleKeyDown} className="flex flex-wrap gap-2">
         {options.map((opt) => {
           const selected = value === opt.value;
@@ -209,7 +339,7 @@ function RadioGroup({ label, options, value, onChange }) {
               aria-checked={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(opt.value)}
-              className={`px-6 py-3 rounded-xl type-control whitespace-nowrap ${
+              className={`${small ? "px-4 h-9" : "px-6 py-3"} rounded-xl type-control whitespace-nowrap ${
                 selected
                   ? "ring-2 ring-inset ring-radio-selected bg-radio-selected text-radio-selected"
                   : "ring-1 ring-inset ring-radio hover:ring-radio-hover text-button-tertiary hover:text-button-tertiary-hover"
@@ -224,21 +354,36 @@ function RadioGroup({ label, options, value, onChange }) {
   );
 }
 
-function HistoryLog({ history }) {
+// own, marks: only in the timer Activity, where people come and go while the session runs. own: this
+// person's rounds, { start of the round: their minutes in it }, shown beside them; marks: lines
+// between the rows ("You joined at 10:32"), { index of the row below the line: [texts] }.
+function HistoryLog({ history, own, marks = {} }) {
+  const lines = (i) => marks[i]?.map((text) => (
+    <div key={text} className="col-span-3 -mx-4 flex items-center gap-2 py-1.5">
+      <span className="grow border-t border-subtle" />
+      <span>{text}</span>
+      <span className="grow border-t border-subtle" />
+    </div>
+  ));
   return (
     // a grid, so the times stay in one column when a label is longer in another language
-    <div className="grid grid-cols-[auto_auto] gap-y-0.5 mt-4 text-left type-caption text-secondary">
+    <div className={`grid ${own ? "grid-cols-[auto_auto_auto]" : "grid-cols-[auto_auto]"} gap-y-0.5 mt-4 text-left type-caption text-secondary`}>
       {history.map((entry, i) => {
         const label = entry.type === "focus" ? "Focus" : entry.type === "break" ? "Break" : "Long break";
+        const minutes = entry.type === "focus" ? own?.[entry.start] : undefined;
+        const color = minutes === undefined ? "" : "text-primary";
         return (
           <React.Fragment key={i}>
-            <span className="min-w-20 pr-2">{tr(label)}</span>
-            <span className="font-mono">
+            {lines(i)}
+            <span className={`min-w-20 pr-2 ${color}`}>{tr(label)}</span>
+            <span className={`font-mono ${color}`}>
               {formatClock(new Date(entry.start))} – {formatClock(new Date(entry.end))}
             </span>
+            {own && <span className={`min-w-14 pl-3 text-right tabular-nums ${color}`}>{minutes !== undefined && tr("{n} min", { n: minutes })}</span>}
           </React.Fragment>
         );
       })}
+      {lines(history.length)}
     </div>
   );
 }
@@ -259,7 +404,7 @@ function About({ inert, activity = false }) {
       ? "Yes, that's what the Activity is for. Everyone in the voice channel sees the same timer and can start, pause or skip it, so you can study or cowork together, or simply keep each other company while you work."
       : "Yes. Share your screen or just this tab in a video call, and everyone sees the same timer: good for studying or coworking together, or for working alongside someone who keeps you company. If your group meets on Discord, Violet Tomato is also a Discord Activity, where everyone in the voice channel shares one timer and can control it."],
     ["Is it free? Do I need an account?", activity
-      ? "It's free and works without an account. The session is kept only while someone is in the Activity and is deleted when the last person leaves."
+      ? "It's free and works without an account. The session is kept only while someone is in the Activity and is deleted when the last person leaves. Your focus time is saved only on your device, and you can delete it in My focus."
       : "It's free and works without an account. The log covers only the current session and is cleared when you reload or close the page. The browser only remembers your settings: sound, language and theme."],
     ["Why is the sound sometimes late?", activity
       ? "If Discord is minimised or in the background, the sound can come up to a minute late. The timer itself keeps the right time."
@@ -347,6 +492,13 @@ uiStyle.textContent = `
   .has-tip:has(:focus-visible:not([data-quiet-focus])) .tip { opacity: 1; visibility: visible; transition-delay: 0ms; }
   /* its text can be selected: while the mouse button is held, it stays even if the pointer slips off */
   .has-tip .tip:active { opacity: 1; visibility: visible; transition-delay: 0ms; }
+  /* the volume slider: --part is how far it's filled */
+  .slider { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 2.75rem; background: transparent; cursor: pointer; }
+  .slider::-webkit-slider-runnable-track { height: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--bg-button-primary) var(--part), var(--stroke-ring-track) var(--part)); }
+  .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 1.25rem; height: 1.25rem; margin-top: -0.4375rem; border-radius: 50%; background: var(--bg-button-primary); }
+  .slider::-moz-range-track { height: 0.375rem; border-radius: 1rem; background: var(--stroke-ring-track); }
+  .slider::-moz-range-progress { height: 0.375rem; border-radius: 1rem; background: var(--bg-button-primary); }
+  .slider::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: var(--bg-button-primary); }
   .has-tip .tip.tip-hold { opacity: 0; visibility: hidden; transition: none; }
 `;
 document.head.appendChild(uiStyle);
@@ -421,8 +573,12 @@ function SoundIcon({ muted, animate }) {
 // Sound on/off, to the left of the Settings gear: a personal setting, apart from the timer controls,
 // which act on the shared timer. A toggle button: its name stays "Mute sound alerts" and
 // aria-pressed says whether it's on. The toast at the bottom confirms the switch; in the Activity (activity) it adds that the setting
-// is personal and doesn't mute the others.
-function SoundToggle({ inert, activity = false }) {
+// is personal and doesn't mute the others. Where there is ticking too, it switches both (see setSoundMuted).
+// raised: above the veil of the start popup, so that it can be pressed while that is open.
+const SOUND_TEXTS = HAS_TICKING
+  ? { mute: "Mute all sounds", unmute: "Turn sound on", off: "All sounds off", on: "Sound on" }
+  : { mute: "Mute sound alerts", unmute: "Unmute sound alerts", off: "Sound alerts off", on: "Sound alerts on" };
+function SoundToggle({ inert, activity = false, raised = false }) {
   const muted = useSoundMuted();
   const [presses, setPresses] = useState(0); // 0 until the first press: no animation, no toast
   const [toastOn, setToastOn] = useState(false);
@@ -434,7 +590,7 @@ function SoundToggle({ inert, activity = false }) {
   }, [presses]);
   return (
     <>
-    <Tooltip text={tr(muted ? "Unmute sound alerts" : "Mute sound alerts")} side="bottom-end" className="absolute safe-top-right-2 z-10" inert={inert}>
+    <Tooltip text={tr(muted ? SOUND_TEXTS.unmute : SOUND_TEXTS.mute)} side="bottom-end" className={`absolute safe-top-right-2 ${raised ? "z-[55]" : "z-10"}`} inert={inert}>
       <button
         type="button"
         onClick={() => {
@@ -443,7 +599,7 @@ function SoundToggle({ inert, activity = false }) {
           setPresses((n) => n + 1);
         }}
         aria-pressed={muted}
-        aria-label={tr("Mute sound alerts")}
+        aria-label={tr(SOUND_TEXTS.mute)}
         className="flex items-center justify-center w-11 h-11 rounded-full text-button-tertiary hover:text-button-tertiary-hover"
       >
         <SoundIcon muted={muted} animate={presses} />
@@ -453,7 +609,7 @@ function SoundToggle({ inert, activity = false }) {
       // centered by the full-width row, since the toast's own transform is taken by the animation
       <div className="fixed inset-x-0 safe-bottom z-50 flex justify-center pointer-events-none">
         <span key={presses} role="status" className="toast-in px-3 py-1 rounded-full bg-notice text-notice type-caption whitespace-nowrap">
-          {tr(muted ? "Sound alerts off" : "Sound alerts on")}
+          {tr(muted ? SOUND_TEXTS.off : SOUND_TEXTS.on)}
           {activity && ` ${tr("(only for you)")}`}
         </span>
       </div>
@@ -527,12 +683,13 @@ const THEME_OPTIONS = [
 ];
 
 // Settings: the gear in the page's top right corner opens a popup with this device's personal
-// settings — language and theme (the sound has its own button, SoundToggle). Both are kept in the
+// settings — language and theme (the sound has its own button, SoundToggle). They are kept in the
 // browser's storage and, in the Activity, never shared with the room. A choice is seen at once; Apply keeps it, and
 // Cancel, Escape or a click on the veil around the popup puts everything back. A native modal <dialog>: the browser makes the
 // page behind it inert, closes it on Escape and gives focus back to the gear. As in the other
 // popups, focus starts on the popup itself, where Enter runs Apply.
-function Settings({ inert, activity = false }) {
+// A page with ticking (see HAS_TICKING) also has the two sounds here. raised: as in SoundToggle.
+function Settings({ inert, activity = false, raised = false }) {
   const ref = useRef(null);
   const titleId = useId();
   const hintId = useId();
@@ -554,7 +711,7 @@ function Settings({ inert, activity = false }) {
   }, [open]);
   return (
     <>
-      <Tooltip text={tr("Settings")} side="bottom-end" className="absolute safe-top-right z-10" inert={inert}>
+      <Tooltip text={tr("Settings")} side="bottom-end" className={`absolute safe-top-right ${raised ? "z-[55]" : "z-10"}`} inert={inert}>
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -585,6 +742,101 @@ function Settings({ inert, activity = false }) {
   );
 }
 
+// An on/off switch in the row of its heading, with a line of text under it
+function Switch({ label, hint, on, onChange }) {
+  const hintId = useId();
+  return (
+    <div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-describedby={hintId}
+        onClick={() => onChange(!on)}
+        className="w-full min-h-11 flex items-center justify-between gap-3 type-control text-label text-left"
+      >
+        {tr(label)}
+        <span className="shrink-0 w-11 h-6 p-0.5 rounded-full transition-colors" style={{ backgroundColor: on ? "var(--bg-button-primary)" : "var(--text-button-tertiary)" }}>
+          <span className={`block w-5 h-5 rounded-full bg-[#fff] transition-transform ${on ? "translate-x-5" : ""}`} />
+        </span>
+      </button>
+      <p id={hintId} className="type-caption text-secondary">{tr(hint)}</p>
+    </div>
+  );
+}
+
+// Volume, 10 to 100%: never 0, turning a sound off is the switch's job. label: what it's the volume
+// of, for screen readers. onDone: let go, e.g. to play the sound at the new volume.
+function VolumeSlider({ label, value, onChange, onDone }) {
+  return (
+    <label className="block">
+      <span className="flex justify-between type-body text-label">
+        <span>{tr("Volume")}</span>
+        <span className="tabular-nums text-secondary">{value}%</span>
+      </span>
+      <input
+        type="range" min={10} max={100} step={10} value={value}
+        aria-label={`${tr(label)}: ${tr("Volume")}`}
+        aria-valuetext={`${value}%`}
+        onChange={(e) => onChange(Number(e.target.value))}
+        onPointerUp={onDone}
+        onKeyUp={(e) => /^(Arrow|Page|Home|End)/.test(e.key) && onDone?.()}
+        className="slider"
+        style={{ "--part": `${((value - 10) / 90) * 100}%` }}
+      />
+    </label>
+  );
+}
+
+// The two sounds in Settings: each has its switch and, while it's on, what belongs to it. Changing
+// one lets it be heard: the focus-end melody, or a few seconds of ticking.
+function SoundSettings() {
+  const { alerts, ticking, tick, alertsVolume, tickingVolume } = useSounds();
+  const stopMelody = useRef(() => {});
+  const playMelody = () => {
+    stopMelody.current();
+    stopMelody.current = playSound("focusEnd");
+  };
+  useEffect(() => () => stopMelody.current(), []);
+  const [previews, setPreviews] = useState(0);
+  const [preview, setPreview] = useState(false);
+  useTicking(preview, "preview");
+  useEffect(() => {
+    if (!previews) return;
+    setPreview(true);
+    const end = setTimeout(() => setPreview(false), 4000);
+    return () => clearTimeout(end);
+  }, [previews]);
+  const changeTicking = (next) => {
+    setSounds(next);
+    setPreviews((n) => n + 1);
+  };
+  return (
+    <>
+      <section className="flex flex-col gap-3">
+        <Switch
+          label="Sound alerts" hint="When focus or a break ends." on={alerts}
+          onChange={(on) => {
+            setSounds({ alerts: on, before: null });
+            if (on) playMelody();
+            else stopMelody.current();
+          }}
+        />
+        {alerts && <VolumeSlider label="Sound alerts" value={alertsVolume} onChange={(v) => setSounds({ alertsVolume: v })} onDone={playMelody} />}
+      </section>
+      <section className="flex flex-col gap-3">
+        <Switch label="Ticking" hint="One tick a second, only during focus. Only you hear it." on={ticking} onChange={(on) => changeTicking({ ticking: on, before: null })} />
+        {ticking && (
+          <>
+            <RadioGroup label="Ticking sound" hideLabel small options={TICK_OPTIONS} value={tick} onChange={(v) => changeTicking({ tick: v })} />
+            <VolumeSlider label="Ticking" value={tickingVolume} onChange={(v) => changeTicking({ tickingVolume: v })} />
+          </>
+        )}
+      </section>
+    </>
+  );
+}
+
 // The popup's contents. Mounted each time it opens, so the choices start from the current settings.
 function SettingsForm({ dialogRef, titleId, hintId, noteId, onClose }) {
   const { themeChoice, MODE_COLORS: modeColors } = window.DESIGN_TOKENS;
@@ -596,11 +848,12 @@ function SettingsForm({ dialogRef, titleId, hintId, noteId, onClose }) {
   // Apply (Cancel, Escape, the veil, the session ending for everyone, the page being closed).
   const applied = useRef(false);
   useEffect(() => {
-    const before = { lang: window.I18N?.choice(), theme: themeChoice.get() };
+    const before = { lang: window.I18N?.choice(), theme: themeChoice.get(), sounds };
     const putBack = () => {
       if (applied.current) return;
       if (window.I18N && window.I18N.choice() !== before.lang) window.I18N.setChoice(before.lang);
       if (themeChoice.get() !== before.theme) themeChoice.set(before.theme);
+      if (sounds !== before.sounds) setSounds(before.sounds);
     };
     window.addEventListener("pagehide", putBack);
     return () => {
@@ -641,11 +894,14 @@ function SettingsForm({ dialogRef, titleId, hintId, noteId, onClose }) {
       <div>
         <h2 id={titleId} className="type-heading text-primary">{tr("Settings")}</h2>
         {/* in the Activity the timer is shared, the settings aren't */}
-        {noteId && <p id={noteId} className="type-body text-secondary mt-3">{tr("These settings are only for you. Other participants keep their own language and theme.")}</p>}
+        {noteId && <p id={noteId} className="type-body text-secondary mt-3">{tr(HAS_TICKING
+          ? "These settings are only for you. Other participants keep their own language, theme and sounds."
+          : "These settings are only for you. Other participants keep their own language and theme.")}</p>}
       </div>
       <p id={hintId} hidden>{tr("Press Enter to apply the settings, or Escape to cancel.")}</p>
       {window.I18N && <RadioGroup label="Language" options={langOptions} value={lang} onChange={chooseLang} />}
       <RadioGroup label="Theme" options={THEME_OPTIONS} value={theme} onChange={chooseTheme} />
+      {HAS_TICKING && <SoundSettings />}
       {/* same row as in "Add more rounds": one line while both fit, else Apply above Cancel */}
       <div className="w-full mt-4 flex flex-wrap-reverse gap-2">
         <button
@@ -723,7 +979,8 @@ function moveFocus(el) {
 
 // Rounds picker: − / value / +. value is a number of rounds or null for "no limit" (∞).
 // The value is a polite live region, read out after each press.
-function RoundsStepper({ label, value, onChange }) {
+// hideLabel: the label is only read out (when the popup's title already says it).
+function RoundsStepper({ label, value, onChange, hideLabel = false }) {
   const labelId = useId();
   const noLimit = value === null;
   // The values go round in a loop: ∞ → 1 → 2 → … → 16 → ∞. "No limit" counts as more than 16,
@@ -736,7 +993,7 @@ function RoundsStepper({ label, value, onChange }) {
     "w-11 h-11 flex items-center justify-center bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover";
   return (
     <div role="group" aria-labelledby={labelId} className="w-full flex flex-col items-start gap-2">
-      <div id={labelId} className="type-control text-label">{tr(label)}</div>
+      <div id={labelId} className={hideLabel ? "sr-only" : "type-control text-label"}>{tr(label)}</div>
       <div className="flex items-stretch rounded-xl border border-subtle">
         <Tooltip text={tr("Remove a round")} hideOnPress>
           <button type="button" aria-label={tr("Remove a round")} onClick={fewer} className={`${step} rounded-l-[calc(0.75rem-1px)]`}>
@@ -774,8 +1031,10 @@ function RoundsStepper({ label, value, onChange }) {
 // control, Enter presses that control as usual. enterHint tells screen reader users about it.
 // Focus moves into it when it opens and
 // goes back to whatever had it before when it closes; Escape closes it if onClose is given.
-// The page behind it is made inert by the caller, so Tab can't leave the dialog.
-function Dialog({ title, description, enterHint, children, onSubmit, onClose }) {
+// The page behind it is made inert by the caller, so Tab can't leave the dialog. modal = false: some
+// of the page stays usable next to it (the sound and Settings buttons beside the start popup).
+// inert: another popup is open on top of this one.
+function Dialog({ title, description, enterHint, children, onSubmit, onClose, modal = true, inert = false }) {
   const titleId = useId();
   const descriptionId = useId();
   const hintId = useId();
@@ -796,7 +1055,8 @@ function Dialog({ title, description, enterHint, children, onSubmit, onClose }) 
       <div
         ref={ref}
         role="dialog"
-        aria-modal="true"
+        aria-modal={modal || undefined}
+        inert={inert ? "" : undefined}
         aria-labelledby={titleId}
         aria-describedby={[description && descriptionId, enterHint && hintId].filter(Boolean).join(" ") || undefined}
         tabIndex={-1}

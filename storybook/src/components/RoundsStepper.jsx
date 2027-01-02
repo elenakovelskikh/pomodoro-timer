@@ -4,7 +4,8 @@ import { Tooltip } from "./Tooltip";
 
 // value: a number of rounds, or null for "no limit" (shown as the infinity sign).
 // The value is a polite live region, read out after each press. Both buttons have tooltips.
-export function RoundsStepper({ label = "Label", value = null, onChange = () => {} }) {
+// hideLabel: the label is only read out (when the popup's title already says it).
+export function RoundsStepper({ label = "Label", value = null, onChange = () => {}, hideLabel = false }) {
   const labelId = useId();
   const noLimit = value === null;
   // The values go round in a loop: ∞ → 1 → 2 → … → 16 → ∞. "No limit" counts as more than 16,
@@ -17,7 +18,7 @@ export function RoundsStepper({ label = "Label", value = null, onChange = () => 
     "w-11 h-11 flex items-center justify-center bg-button-secondary text-button-secondary hover:text-button-secondary-hover hover:bg-button-secondary-hover";
   return (
     <div role="group" aria-labelledby={labelId} className="w-full flex flex-col items-start gap-2">
-      <div id={labelId} className="type-control text-label">{label}</div>
+      <div id={labelId} className={hideLabel ? "sr-only" : "type-control text-label"}>{label}</div>
       <div className="flex items-stretch rounded-xl border border-subtle">
         <Tooltip text="Remove a round" hideOnPress>
           <button type="button" aria-label="Remove a round" onClick={fewer} className={`${step} rounded-l-[calc(0.75rem-1px)]`}>
